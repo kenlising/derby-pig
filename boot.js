@@ -1,3 +1,4 @@
+// Copyright © 2026 kenlising. All rights reserved. See LICENSE.
 // Starts the game.
 // On the live site every release sits in its own folder (v/<build>/).
 // version.json names the newest build and is always fetched fresh, so players

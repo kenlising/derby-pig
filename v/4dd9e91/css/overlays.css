@@ -1,0 +1,146 @@
+/* Copyright © 2026 kenlising. All rights reserved. See LICENSE. */
+/* Full-screen panels: feeding frenzy, duel, pause, results, errors. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--gap) * 1.5);
+  padding: calc(var(--gap) * 2 + var(--safe-top)) calc(var(--gap) * 2) calc(var(--gap) * 2 + var(--safe-bottom));
+  background: rgba(43, 29, 42, 0.55);
+  color: #fff;
+  text-align: center;
+  overflow-y: auto;
+}
+.overlay h1 {
+  margin: 0;
+  font-size: clamp(26px, 6.5vmin, 56px);
+  -webkit-text-stroke: 2px var(--ink);
+  text-shadow: 0 5px 0 var(--ink);
+}
+.overlay .hint { margin: 0; max-width: 560px; font-weight: 600; font-size: clamp(14px, 2.6vmin, 19px); }
+.overlay .row, .overlay .col { display: flex; gap: var(--gap); flex-wrap: wrap; justify-content: center; }
+.overlay .col { flex-direction: column; min-width: 220px; }
+
+/* Feeding frenzy: the 3D pig stays visible behind it. */
+.overlay.feeding { background: linear-gradient(180deg, rgba(43, 29, 42, 0.6), rgba(43, 29, 42, 0) 55%); justify-content: flex-start; }
+.overlay.feeding .meter-big { background: rgba(255, 255, 255, 0.9); color: var(--ink); padding: 10px; border-radius: var(--radius); border: 3px solid var(--ink); }
+.feed-timer { font-size: clamp(22px, 5vmin, 40px); font-weight: 900; font-variant-numeric: tabular-nums; }
+.feed-timer.countdown { font-size: clamp(70px, 18vmin, 160px); -webkit-text-stroke: 3px var(--ink); text-shadow: 0 6px 0 var(--ink); }
+.feed-btn {
+  margin-top: auto;
+  font-size: clamp(26px, 6vmin, 44px);
+  padding: 0.5em 1.6em;
+  background: var(--gold);
+  touch-action: none;
+}
+
+/* Duel */
+.overlay.duel { background: rgba(43, 29, 42, 0.7); }
+.duel-vs { margin: 0; font-size: clamp(16px, 3vmin, 24px); font-weight: 700; }
+.duel-choices { display: flex; gap: var(--gap); flex-wrap: wrap; justify-content: center; }
+.duel-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: clamp(96px, 22vmin, 170px);
+  position: relative;
+}
+.duel-icon { font-size: clamp(34px, 8vmin, 60px); }
+.duel-btn small { font-weight: 600; opacity: 0.75; }
+.duel-btn kbd { position: absolute; top: 4px; right: 8px; font: inherit; font-size: 0.75em; opacity: 0.6; }
+.duel-btn.chosen { background: var(--gold); transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.duel-bar { width: min(80vw, 480px); height: 14px; border: 2px solid #fff; border-radius: 8px; overflow: hidden; }
+.duel-bar-fill { height: 100%; width: 100%; background: var(--gold); transform-origin: left; transform: scaleX(var(--left, 1)); }
+.duel-result { font-size: clamp(18px, 4vmin, 34px); font-weight: 900; max-width: 92vw; }
+.duel-result.win { color: #b9ffb0; }
+.duel-result.lose { color: #ffb0b0; }
+
+/* Results */
+.standings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: min(92vw, 480px);
+  background: #fff;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.standings li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-weight: 700; }
+.standings li + li { border-top: 1px solid #eee; }
+.standings li.me { background: #fff3c4; }
+.standings .place { width: 2.6em; text-align: left; }
+.standings .name { flex: 1; text-align: left; }
+.standings .time { font-variant-numeric: tabular-nums; }
+.new-best { margin: 0; font-weight: 800; color: var(--gold); font-size: clamp(16px, 3vmin, 22px); }
+
+.duel-layer { position: absolute; inset: 0; pointer-events: none; }
+.duel-layer > .overlay { pointer-events: auto; }
+.duel-banner {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  background: rgba(43, 29, 42, 0.8);
+  color: #fff;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Podium finish: a bouncing pig between party poppers. */
+.cheer-pigs { display: flex; justify-content: center; gap: 12px; font-size: clamp(34px, 8vmin, 60px); }
+.cheer-pigs span { display: inline-block; animation: cheer-hop 0.6s ease-in-out infinite alternate; }
+.cheer-pigs span:nth-child(2) { animation-name: cheer-twirl; animation-duration: 1.2s; }
+.cheer-pigs.rank-1 span:nth-child(2) { font-size: 1.3em; }
+@keyframes cheer-hop { to { transform: translateY(-12px) rotate(-12deg); } }
+@keyframes cheer-twirl {
+  0% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-18px) rotate(180deg); }
+  100% { transform: translateY(0) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) { .cheer-pigs span { animation: none; } }
+
+/* "You're watching" banner for players who joined mid-race. */
+.spectate-banner {
+  position: absolute;
+  bottom: calc(var(--gap) * 2 + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.9);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 6px 14px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+/* Tutorial coach: a speech box under the top HUD that doesn't block steering. */
+.coach {
+  position: absolute;
+  top: calc(var(--safe-top) + clamp(150px, 19vh, 175px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 520px);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 3px solid var(--ink);
+  background: rgba(255, 248, 251, 0.95);
+  box-shadow: 0 4px 0 var(--ink);
+  pointer-events: auto;
+}
+.coach.pop { animation: coach-pop 0.35s ease-out; }
+@keyframes coach-pop { from { transform: translateX(-50%) scale(0.92); } to { transform: translateX(-50%) scale(1); } }
+.coach-head { display: flex; justify-content: space-between; align-items: center; color: var(--pink-dark); }
+.coach-count { font-size: 0.8em; opacity: 0.7; }
+.coach-text { margin: 6px 0 8px; font-weight: 700; line-height: 1.35; font-size: clamp(14px, 2.4vmin, 18px); }
+.coach-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+.coach-buttons .btn { padding: 6px 12px; font-size: 14px; }
+.race-ui[data-phase="feeding"] .coach { top: auto; bottom: calc(var(--safe-bottom) + 130px); }
+@media (prefers-reduced-motion: reduce) { .coach.pop { animation: none; } }

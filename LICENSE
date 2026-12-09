@@ -1,0 +1,21 @@
+Derby Pig
+Copyright © 2026 kenlising. All rights reserved.
+
+This game, including its code, artwork, 3D models, characters, names, maps,
+sounds and text, belongs to its author.
+
+You may play the game on its official website. You may NOT, without the
+author's written permission:
+
+  - copy, download or keep copies of the game or any part of it;
+  - change it, or use any part of it in another game or project;
+  - publish, host, mirror or share it anywhere else;
+  - sell it, or use it to make money in any way;
+  - claim it, or any part of it, as your own work.
+
+No licence or other right is given to anyone, except the right to play the
+game on its official website.
+
+Third-party libraries in js/vendor/ (three.js and PeerJS) are not the
+author's work and keep their own MIT licences; see the LICENSE file in each
+of their folders.
