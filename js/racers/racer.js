@@ -42,6 +42,7 @@ export function createRacer({ id, pig, skates, human = false, name }) {
     skatesId: skates.id,
     human,
     autopilot: false,
+    remote: null, // online: the guest's latest reported position (host side)
     stats: combineStats(pig, skates),
     perks: combinePerks(pig, skates),
     // Motion

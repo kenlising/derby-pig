@@ -20,3 +20,6 @@ export function randomName(rand = Math.random) {
   const pick = (list) => list[Math.floor(rand() * list.length)];
   return `${pick(ADJECTIVES)}${pick(NOUNS)}`.slice(0, NAME_MAX);
 }
+
+/** Light clean-up while someone is still typing (keeps spaces at the end). */
+export const tidyTyping = (raw) => raw.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, NAME_MAX);

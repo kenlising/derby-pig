@@ -1,7 +1,9 @@
 // Entry point: sets up the renderer and switches between menu and races.
 import { setMuted, unlockAudio, play } from './audio/sfx.js';
+import { openOnline } from './app/online-flow.js';
 import { localDriver, startSession } from './app/session.js';
 import { createRace } from './core/race.js';
+import { normalizeCode } from './net/room-codes.js';
 import { createRenderer } from './render/renderer.js';
 import { el } from './shared/dom.js';
 import { resolveSettings } from './shared/random-choice.js';
@@ -14,6 +16,7 @@ const save = loadSave();
 setMuted(save.muted);
 
 let session = null;
+let online = null;
 const persist = () => writeSave(save);
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
@@ -33,6 +36,8 @@ try {
 function endSession() {
   session?.dispose();
   session = null;
+  online?.close();
+  online = null;
 }
 
 function showMenu() {
@@ -40,7 +45,7 @@ function showMenu() {
   document.body.classList.add('in-menu');
   uiRoot.replaceChildren(createMenu(save, {
     onStart: startRace,
-    onOnline: null,
+    onOnline: () => goOnline(),
     onChange: () => {
       persist();
       setMuted(save.muted);
@@ -69,4 +74,14 @@ function startRace() {
   });
 }
 
-if (gfx) showMenu();
+function goOnline(joinCode = '') {
+  endSession();
+  online = openOnline({ gfx, uiRoot, save, persist, onExit: showMenu, joinCode });
+}
+
+// A shared link like …/#join=K7QX2 opens straight into that room.
+const linkCode = normalizeCode(new URLSearchParams(location.hash.slice(1)).get('join'));
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+
+if (gfx && linkCode) goOnline(linkCode);
+else if (gfx) showMenu();

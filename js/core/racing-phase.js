@@ -7,6 +7,7 @@ import { cpuInput } from '../racers/ai.js';
 import { tickEffects } from '../racers/effects.js';
 import { drainEnergy } from '../racers/hunger.js';
 import { stepRacerPhysics } from '../racers/physics.js';
+import { followRemote } from '../racers/remote.js';
 import { updateProgress, updateStandings } from '../racers/progress.js';
 import { isHumanControlled } from '../racers/racer.js';
 import { updateHazards } from '../world/hazards.js';
@@ -24,7 +25,8 @@ export function stepRacing(race, inputs, dt) {
     tickEffects(r, dt);
     r.duelCooldown = Math.max(0, r.duelCooldown - dt);
     if (input.useItem && r.item) useItem(race, r);
-    const s = stepRacerPhysics(race, r, input, dt);
+    // Online guests move their own pig; the host only checks the report.
+    const s = r.remote && isHumanControlled(r) ? followRemote(race, r, dt) : stepRacerPhysics(race, r, input, dt);
     drainEnergy(r, dt);
     updateProgress(race, r, s);
   }

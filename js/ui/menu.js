@@ -16,6 +16,7 @@ function howToPlay() {
     '⚔️ Bump a pig to start a duel: 💥 Rush beats 💨 Feint, 💨 Feint beats 🛡️ Block, 🛡️ Block beats 💥 Rush.',
     '🎳 Purple roll pads curl your pig into a ball: you bowl over any pig that isn\'t rolling!',
     '🤫 Every track hides a secret passage behind some bushes. Can you find it?',
+    '🌐 Online: Quick play joins anyone waiting, or make a private room and share its 5-letter code.',
     '⌨️ Arrows/WASD to skate · Space to feed / use item · 1 2 3 to duel · Esc to pause.',
   ];
   return el('details', { class: 'how-to' }, [
@@ -48,9 +49,7 @@ export function createMenu(save, { onStart, onOnline, onChange }) {
     howToPlay(),
     el('div', { class: 'menu-actions' }, [
       button('🏁 RACE!', onStart, 'primary big'),
-      onOnline
-        ? button('🌐 Online', onOnline, 'big')
-        : el('button', { class: 'btn big', type: 'button', disabled: true, text: '🌐 Online (soon)' }),
+      button('🌐 Online', onOnline, 'big'),
     ]),
   ]);
 }

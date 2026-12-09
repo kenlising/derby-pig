@@ -14,7 +14,7 @@ const DEFAULTS = Object.freeze({
   muted: false,
   autoAccel: null, // null = decide by device (on for touch screens)
   name: '', // online nickname (never a real name unless the player types one)
-  hideIp: true, // online: route through a relay so other players can't see your IP
+  ipConsent: false, // online: agreed that other players can see their IP address
   best: {},
   secrets: {},
 });
@@ -41,7 +41,7 @@ function sanitize(raw) {
     muted: d.muted === true,
     autoAccel: typeof d.autoAccel === 'boolean' ? d.autoAccel : null,
     name: cleanName(d.name),
-    hideIp: d.hideIp !== false,
+    ipConsent: d.ipConsent === true,
     best,
     secrets,
   };
