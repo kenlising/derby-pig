@@ -101,7 +101,14 @@ export function createGuest({ transport, me, hooks, now = () => performance.now(
     if (s.results) race.results = s.results;
     race.projectiles = s.projectiles;
     race.pies = s.pies;
-    if (s.pickups.length === race.pickups.length) race.pickups.forEach((p, i) => { p.active = s.pickups[i] === '1'; });
+    if (s.pickups.length === race.pickups.length) {
+      race.pickups.forEach((p, i) => {
+        p.active = s.pickups[i] === '1';
+        p.dropping = s.pickups[i] === '2';
+      });
+      const roaming = race.pickups.filter((p) => p.roam);
+      if (s.food.length === roaming.length) roaming.forEach((p, i) => Object.assign(p, s.food[i]));
+    }
     s.racers.forEach((src, i) => {
       const r = race.racers[i];
       const { x, z, heading, speed, energy, ...status } = src;

@@ -65,16 +65,31 @@ export function openOnline({ gfx, uiRoot, save, persist, onExit, joinCode = '' }
   }
 
   const userError = (message) => Object.assign(new Error(message), { userMessage: message });
+  const BLOCKED_HELP = 'Found the room, but your two networks could not link up. Try: both players on Wi-Fi (not mobile data), the host keeping this page open, or a different Wi-Fi (school and work networks often block games).';
+
+  /** Try joining a few times: the host may be busy (e.g. sharing the code from another app). */
+  async function guestWithRetries(key, gen, alive, tries = 3) {
+    for (let i = 1; ; i++) {
+      try {
+        return await becomeGuest(key, gen, alive);
+      } catch (err) {
+        if (err.kind !== 'blocked' || i >= tries || !alive()) throw err;
+        show(connectingScreen(`Still connecting… (try ${i + 1} of ${tries})`, () => { attempt++; showMenu(); }));
+      }
+    }
+  }
 
   // ---------- Finding a room ----------
 
   async function quickPlay(alive) {
+    let blocked = false;
     for (let n = 1; n <= QUICK_ARENAS && alive(); n++) {
       const key = arenaKey(n);
       try {
-        return await becomeGuest(key, 0, alive);
+        return await guestWithRetries(key, 0, alive, 2);
       } catch (err) {
         if (err.kind === 'full') continue;
+        if (err.kind === 'blocked') { blocked = true; continue; } // someone's there, but unreachable
         if (err.kind !== 'unavailable') throw err;
       }
       try {
@@ -83,7 +98,7 @@ export function openOnline({ gfx, uiRoot, save, persist, onExit, joinCode = '' }
         if (err.kind !== 'taken') throw err; // someone just took it: try the next arena
       }
     }
-    throw userError('All quick play arenas are busy. Try a private room!');
+    throw userError(blocked ? BLOCKED_HELP : 'All quick play arenas are busy. Try a private room!');
   }
 
   async function createPrivate(alive) {
@@ -101,12 +116,13 @@ export function openOnline({ gfx, uiRoot, save, persist, onExit, joinCode = '' }
   async function joinByCode(code, alive) {
     for (let gen = 0; gen <= MAX_GEN; gen++) {
       try {
-        return await becomeGuest(roomKey(code), gen, alive);
+        return await guestWithRetries(roomKey(code), gen, alive);
       } catch (err) {
+        if (err.kind === 'blocked') throw userError(BLOCKED_HELP);
         if (err.kind !== 'unavailable') throw err;
       }
     }
-    throw userError(`No room found with code ${code}.`);
+    throw userError(`No room found with code ${code}. Check the code, and that the host still has the room open.`);
   }
 
   // ---------- Hosting ----------

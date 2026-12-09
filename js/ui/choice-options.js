@@ -34,35 +34,49 @@ export const skatesOptions = () => [
   randomOption(),
 ];
 
-/** save (optional) adds best times (for the chosen length) and found secrets. */
-export const mapOptions = (save, length = 'medium') => [
+/** "Best 1:02.3 · 🤫 2 secrets found" for one track version. */
+function recordLine(save, key) {
+  if (!save) return '';
+  const best = save.best[key];
+  const found = save.secrets[key]?.length || 0;
+  return [
+    best ? `Best ${formatTime(best)}` : '',
+    found ? `🤫 ${found} secret${found > 1 ? 's' : ''} found` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+/** A real difficulty for drawing maps ('random' draws the normal version). */
+const shownDifficulty = (d) => (DIFFICULTY[d] ? d : 'normal');
+
+/** Track cards. save (optional) adds best times and found secrets for the chosen length. */
+export const mapOptions = (save, length = 'medium', difficulty = 'normal') => [
   ...MAPS.map((m) => ({
     id: m.id,
     title: m.name,
-    preview: trackPicture(getMap(m.id, length)),
-    subtitle: save ? [
-      save.best[bestKey(m.id, length)] ? `Best ${formatTime(save.best[bestKey(m.id, length)])}` : '',
-      save.secrets[m.id]?.length ? '🤫 secret found' : '',
-    ].filter(Boolean).join(' · ') : '',
+    preview: trackPicture(getMap(m.id, length, shownDifficulty(difficulty))),
+    subtitle: recordLine(save, bestKey(m.id, length)),
     desc: m.desc,
     swatch: hexColor(m.theme.ground),
   })),
   randomOption('Any of the tracks.'),
 ];
 
-/** Short / medium / long, drawn to scale for the chosen track. */
-export function lengthOptions(mapId, save) {
+/** Short / medium / long, drawn to scale for the chosen track: each has its own shape. */
+export function lengthOptions(mapId, save, difficulty = 'normal') {
   const base = mapId === RANDOM ? null : mapId;
-  const span = base ? spanOf(getMap(base, 'long')) : 0;
+  const d = shownDifficulty(difficulty);
+  const span = base ? spanOf(getMap(base, 'long', d)) : 0;
   return [
     ...Object.entries(LENGTHS).map(([id, len]) => {
-      const map = base && getMap(base, id);
-      const best = map && save?.best[bestKey(base, id)];
+      const map = base && getMap(base, id, d);
       return {
         id,
         title: len.label,
         preview: map ? trackPicture(map, span) : null,
-        subtitle: [map ? `${Math.round(lapLength(map))} m a lap` : '', best ? `Best ${formatTime(best)}` : ''].filter(Boolean).join(' · '),
+        subtitle: [
+          map ? `${Math.round(lapLength(map))} m a lap · ${map.shortcuts.length} secret passage${map.shortcuts.length > 1 ? 's' : ''}` : '',
+          base ? recordLine(save, bestKey(base, id)) : '',
+        ].filter(Boolean).join(' · '),
         desc: len.desc,
       };
     }),

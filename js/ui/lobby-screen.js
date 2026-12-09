@@ -18,9 +18,9 @@ import { createToasts } from './toast.js';
 
 const RAINBOW = randomOption().swatch;
 /** The host's chosen track, for guests to look at. */
-function trackPicture(mapId, length) {
+function trackPicture(mapId, length, difficulty) {
   const canvas = el('canvas', { class: 'track-preview', width: 160, height: 160, 'aria-hidden': 'true' });
-  drawTrackPreview(canvas, getMap(mapId, length));
+  drawTrackPreview(canvas, getMap(mapId, length, DIFFICULTY[difficulty] ? difficulty : 'normal'));
   return canvas;
 }
 
@@ -51,6 +51,7 @@ export function createLobbyScreen(save, { isHost, room }, h) {
       el('p', { text: 'Room code' }),
       el('h1', { class: 'room-code', text: room.code }),
       el('p', { class: 'share-link', text: room.link }),
+      isHost ? el('p', { class: 'host-tip', text: '📱 Keep this page open while friends join: on phones, switching apps pauses the room.' }) : null,
     ])
     : el('header', { class: 'title' }, [el('h1', { text: 'QUICK PLAY' })]);
 
@@ -112,12 +113,12 @@ export function createLobbyScreen(save, { isHost, room }, h) {
       last.settings = settingsKey;
       settings.replaceChildren(...(isHost
         ? [
-          choiceGroup('🗺️ Track', mapOptions(save, length), map, (m) => { save.map = m; h.onSettings({ map: m }); }),
-          choiceGroup('📏 Length', lengthOptions(map, save), length, (len) => { save.length = len; h.onSettings({ length: len }); }),
+          choiceGroup('🗺️ Track', mapOptions(save, length, difficulty), map, (m) => { save.map = m; h.onSettings({ map: m }); }),
+          choiceGroup('📏 Length', lengthOptions(map, save, difficulty), length, (len) => { save.length = len; h.onSettings({ length: len }); }),
           choiceGroup('🎚️ Computer pigs', difficultyOptions(), difficulty, (d) => { save.difficulty = d; h.onSettings({ difficulty: d }); }),
         ]
         : [
-          map === RANDOM ? null : trackPicture(map, length),
+          map === RANDOM ? null : trackPicture(map, length, difficulty),
           el('p', { class: 'panel', text: `🗺️ ${label(map, getMap)}  ·  📏 ${length === RANDOM ? '🎲 Random' : LENGTHS[length].label}  ·  🎚️ ${difficulty === RANDOM ? '🎲 Random' : DIFFICULTY[difficulty].label}` }),
         ].filter(Boolean)));
     }

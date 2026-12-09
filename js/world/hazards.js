@@ -1,7 +1,8 @@
-// Track hazards from the map: sticky patches, ice, boost pads, roll pads and spring pads.
+// Track hazards from the map: sticky patches, ice, boost pads, roll pads,
+// spring pads and slimming platforms.
 import { TUNING } from '../config/tuning.js';
 import { emit } from '../core/events.js';
-import { addEffect } from '../racers/effects.js';
+import { addEffect, forceEffect } from '../racers/effects.js';
 import { dist2 } from '../shared/math.js';
 import { trackPointAt } from './track.js';
 
@@ -13,7 +14,7 @@ export function createHazards(map, track) {
   });
 }
 
-const slows = (effect, immuneTo) => (race, r) => !(immuneTo && r.perks[immuneTo]) && addEffect(r, effect, 0.25);
+const slows = (effect, immuneTo) => (race, r) => !(immuneTo && r.perks[immuneTo]) && !r.effects.blaze && addEffect(r, effect, 0.25);
 
 /** Apply an effect once per visit, announcing it with an event. */
 const pad = (effect, event, seconds) => (race, r) => {
@@ -32,6 +33,13 @@ export const HAZARD_EFFECTS = Object.freeze({
   pad: pad('boost', 'pad', 0.9),
   roll: pad('rolling', 'roll', TUNING.rollTime),
   // Boing! Up and over everything, landing with a little boost.
+  // A quick workout: sheds energy once per visit (a heavy pig gets light again).
+  slim: (race, r) => {
+    if (r.effects.workout) return;
+    forceEffect(r, 'workout', TUNING.slim.cooldown);
+    r.energy = Math.max(0, r.energy - TUNING.slim.energy);
+    emit(race, 'slim', { racer: r.id });
+  },
   spring: (race, r) => {
     emit(race, 'spring', { racer: r.id });
     addEffect(r, 'hop', TUNING.spring.hop);

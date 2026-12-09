@@ -47,6 +47,11 @@ export function createRaceFeedback(race, playerId, { toasts, hud, onSecret }) {
     blast: (e) => !mine(e) && play('fart', { power: 0.5 }),
     pad: (e) => mine(e) && play('whoosh'),
     spring: (e) => mine(e) && play('boing'),
+    slim: (e) => {
+      if (!mine(e)) return;
+      play('whoosh');
+      toasts.show('💦 Workout! Slimmed down', 'good');
+    },
     bonk: (e) => {
       if (!mine(e)) return;
       play('bonk');

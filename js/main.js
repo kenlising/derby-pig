@@ -1,6 +1,8 @@
 // Entry point: sets up the renderer and switches between menu and races.
 import { setMuted, unlockAudio, play } from './audio/sfx.js';
 import { openOnline } from './app/online-flow.js';
+import { TUTORIAL_RACE, createCoach } from './app/tutorial.js';
+import { blockAccidentalZoom } from './input/no-zoom.js';
 import { localDriver, startSession } from './app/session.js';
 import { createRace } from './core/race.js';
 import { normalizeCode } from './net/room-codes.js';
@@ -26,6 +28,8 @@ function fatal(message) {
   uiRoot.replaceChildren(el('div', { class: 'overlay error' }, [el('h1', { text: message })]));
 }
 
+blockAccidentalZoom();
+
 let gfx;
 try {
   gfx = createRenderer(viewRoot, { onContextLost: () => fatal('Graphics were reset. Please reload the page.') });
@@ -46,6 +50,7 @@ function showMenu() {
   uiRoot.replaceChildren(createMenu(save, {
     onStart: startRace,
     onOnline: () => goOnline(),
+    onTutorial: startTutorial,
     onChange: () => {
       persist();
       setMuted(save.muted);
@@ -71,6 +76,24 @@ function startRace() {
     driver: localDriver(race, 0),
     onSave: persist,
     onRestart: startRace,
+    onQuit: showMenu,
+  });
+}
+
+/** A slow, guided practice race for complete beginners. */
+function startTutorial() {
+  unlockAudio();
+  play('click');
+  endSession();
+  document.body.classList.remove('in-menu');
+  const pig = resolveSettings(save).pig;
+  const race = createRace({ ...TUTORIAL_RACE, seed: randomSeed(), entrants: [{ pigId: pig, skatesId: 'quad' }] });
+  session = startSession({
+    gfx, uiRoot, save, race, playerId: 0, mapId: TUTORIAL_RACE.mapId,
+    driver: localDriver(race, 0),
+    coach: createCoach,
+    onSave: persist,
+    onRestart: startTutorial,
     onQuit: showMenu,
   });
 }

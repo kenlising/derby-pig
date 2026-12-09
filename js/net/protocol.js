@@ -125,7 +125,7 @@ const EVENT_FIELDS = {
 export const NET_EVENTS = Object.freeze([
   'count', 'fart', 'eat', 'box', 'item', 'debuff', 'blocked', 'useItem', 'pad', 'roll', 'hiccup',
   'cornHit', 'splat', 'secret', 'lap', 'finish', 'raceOver', 'phase', 'duelStart', 'duelResult', 'duelEnd',
-  'skill', 'blast', 'kernel', 'bonk', 'spring',
+  'skill', 'blast', 'kernel', 'bonk', 'spring', 'slim',
 ]);
 
 function netEvent(e) {
@@ -214,13 +214,15 @@ function validateSnapshot(m) {
   const projectiles = listOf(m.pj ?? [], 96, shot);
   const pies = listOf(m.pi ?? [], 64, point);
   const duel = duelState(m.d);
-  if (!racers || !projectiles || !pies || duel === undefined || typeof m.pk !== 'string' || !/^[01]{0,400}$/.test(m.pk)) return null;
+  if (!racers || !projectiles || !pies || duel === undefined || typeof m.pk !== 'string' || !/^[012]{0,400}$/.test(m.pk)) return null;
+  const food = listOf(m.fp ?? [], 400, point);
+  if (!food) return null;
   const results = m.res == null ? null : listOf(m.res, N, resultRow);
   return {
     phase: oneOf(m.ph, PHASES, 'racing'),
     phaseTime: num(m.pt, 0, 1e5, 0),
     raceTime: num(m.rt, 0, 1e5, 0),
-    racers, pickups: m.pk, projectiles, pies, duel, results,
+    racers, pickups: m.pk, food, projectiles, pies, duel, results,
   };
 }
 
@@ -300,7 +302,8 @@ export function encodeSnapshot(race) {
       r2(r.x), r2(r.z), r2(r.heading), r2(r.speed), r2(r.energy), r.item || '', r.lapsDone, r2(r.progress),
       r.rank, r.finished ? 1 : 0, r2(r.finishTime), effectsOut(r.effects), r.autopilot ? 1 : 0, r2(r.skillCd),
     ]),
-    pk: race.pickups.map((p) => (p.active ? '1' : '0')).join(''),
+    pk: race.pickups.map((p) => (p.active ? '1' : p.dropping ? '2' : '0')).join(''),
+    fp: race.pickups.filter((p) => p.roam).map((p) => [r2(p.x), r2(p.z)]),
     pj: race.projectiles.slice(-96).map((p) => [r2(p.x), r2(p.z), SHOT_KINDS.indexOf(p.kind)]),
     pi: race.pies.map((p) => [r2(p.x), r2(p.z)]),
     d: d && {

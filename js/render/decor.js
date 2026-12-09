@@ -38,6 +38,10 @@ function pinwheel() {
   return spinning(group(mesh(geo.cyl(0.2, 0.2, 6, 6), mat(0xffffff), 0, 3, 0), head), head, 3);
 }
 
+/** Big landmarks (windmills, pinwheels): a few per map, not a forest of them. */
+const RARE = new Set([windmill, pinwheel]);
+const RARE_MAX = 4;
+
 const PROPS = {
   farm: [
     windmill,
@@ -180,11 +184,14 @@ export function buildDecor(race) {
   };
 
   const root = group();
+  let rareLeft = RARE_MAX;
   for (let placed = 0, tries = 0; placed < COUNT && tries < COUNT * 10; tries++) {
     const x = rng.range(box.x0, box.x1);
     const z = rng.range(box.z0, box.z1);
     if (!isClear(x, z)) continue;
-    const prop = props[rng.int(0, props.length - 1)]();
+    let make = props[rng.int(0, props.length - 1)];
+    if (RARE.has(make) && rareLeft-- <= 0) make = props.find((p) => !RARE.has(p)); // only a few landmarks
+    const prop = make();
     prop.position.set(x, 0, z);
     prop.rotation.y = rng.range(0, Math.PI * 2);
     prop.scale.setScalar(rng.range(0.8, 1.3));

@@ -37,12 +37,12 @@ export function strokePath(ctx, fit, samples, closed, width, color) {
 }
 
 const HAZARD_DOTS = {
-  pad: '#ffb000', roll: '#a050d0', spring: '#30c0ff',
+  pad: '#ffb000', roll: '#a050d0', spring: '#30c0ff', slim: '#ff6fae',
 };
 
 const tracks = new Map();
 const trackOf = (map) => {
-  const key = `${map.id}|${map.size}`;
+  const key = `${map.id}|${map.size}|${map.difficulty}`;
   if (!tracks.has(key)) tracks.set(key, buildTrack(map));
   return tracks.get(key);
 };

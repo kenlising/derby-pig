@@ -1,9 +1,10 @@
 // Builds the 3D track: ground, grass verge, paved road with a dashed centre
 // line, curbs, fences with posts (and gaps at secret passages, hidden behind
-// bushes), the start arch and hazard patches.
+// bushes), the start arch, hazard patches and glowing pads (see pads-view.js).
 import { shade } from '../shared/color.js';
 import { THREE, canvasTexture, geo, group, mat, mesh, ribbon } from '../shared/three-kit.js';
 import { projectOnPath } from '../world/path.js';
+import { buildPad, isPad } from './pads-view.js';
 
 const FENCE_HEIGHT = 1.2;
 const HAZARD_LOOK = {
@@ -13,9 +14,6 @@ const HAZARD_LOOK = {
   slime: { color: 0x7ddc3a, emissive: 0x1a4000 },
   lava: { color: 0xff5a1f, emissive: 0x7a1a00 },
   ice: { color: 0xbfe9ff, opacity: 0.75 },
-  pad: { color: 0xffe14d, emissive: 0x664400 },
-  roll: { color: 0x8e44ad, emissive: 0x3a0a55 },
-  spring: { color: 0x30c0ff, emissive: 0x0a3a55 },
 };
 const POST_EVERY = 5; // samples between fence posts
 
@@ -45,8 +43,17 @@ export function buildTrackView(race) {
 
   root.add(buildFences(track, theme));
   root.add(buildStartLine(track), buildStartArch(track, theme));
-  for (const h of race.hazards) root.add(buildHazard(h));
-  return root;
+  const pads = [];
+  for (const h of race.hazards) {
+    if (isPad(h.type)) {
+      const pad = buildPad(h, track);
+      pads.push(pad);
+      root.add(pad.node);
+    } else {
+      root.add(buildPuddle(h));
+    }
+  }
+  return { root, update: (time) => { for (const pad of pads) pad.update(time); } };
 }
 
 /** A dashed white line down the middle of the road. */
@@ -194,32 +201,8 @@ function buildStartLine(track) {
   return line;
 }
 
-function buildHazard(h) {
+/** Sticky, slippery or sandy patches lying flat on the road. */
+function buildPuddle(h) {
   const look = HAZARD_LOOK[h.type];
-  const patch = mesh(geo.disc(h.r), mat(look.color, look), h.x, 0.2, h.z);
-  if (h.type === 'roll') {
-    // Glowing rings so roll pads stand out from boost pads.
-    for (const k of [0.45, 0.8]) {
-      const ring = mesh(geo.torus(h.r * k, 0.18), mat(0xf5d0ff, { emissive: 0x8040a0 }), 0, 0.08, 0);
-      ring.rotation.x = Math.PI / 2;
-      patch.add(ring);
-    }
-  }
-  if (h.type === 'spring') {
-    // A coiled spring under a bouncy top.
-    for (const y of [0.25, 0.55, 0.85]) {
-      const coil = mesh(geo.torus(h.r * 0.45, 0.14), mat(0xd8f4ff, { emissive: 0x204050 }), 0, y, 0);
-      coil.rotation.x = Math.PI / 2;
-      patch.add(coil);
-    }
-    patch.add(mesh(geo.cyl(h.r * 0.6, h.r * 0.6, 0.25, 16), mat(0x30c0ff, { emissive: 0x0a3a55 }), 0, 1.05, 0));
-    patch.userData.spring = true;
-  }
-  if (h.type === 'pad') {
-    const arrow = mesh(geo.cone(h.r * 0.5, h.r * 0.9, 3), mat(0xff7b00, { emissive: 0x552200 }), 0, 0.05, 0);
-    arrow.rotation.x = Math.PI / 2;
-    arrow.scale.y = 0.05;
-    patch.add(arrow);
-  }
-  return patch;
+  return mesh(geo.disc(h.r), mat(look.color, look), h.x, 0.2, h.z);
 }

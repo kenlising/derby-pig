@@ -15,6 +15,7 @@ const DEFAULTS = Object.freeze({
   difficulty: 'normal',
   muted: false,
   autoAccel: null, // null = decide by device (on for touch screens)
+  controls: 'buttons', // touch steering: 'buttons' or 'joystick'
   name: '', // online nickname (never a real name unless the player types one)
   ipConsent: false, // online: agreed that other players can see their IP address
   best: {},
@@ -30,12 +31,13 @@ function sanitize(raw) {
   const best = {};
   const secrets = {};
   for (const id of mapIds) {
+    // One best time and one list of found secrets per track version.
     for (const key of LENGTH_IDS.map((len) => bestKey(id, len))) {
       const t = d.best?.[key];
       if (typeof t === 'number' && t > 0 && t < 3600) best[key] = t;
+      const s = d.secrets?.[key];
+      if (Array.isArray(s)) secrets[key] = s.filter((n) => Number.isInteger(n) && n >= 0 && n < 10).slice(0, 10);
     }
-    const s = d.secrets?.[id];
-    if (Array.isArray(s)) secrets[id] = s.filter((n) => Number.isInteger(n) && n >= 0 && n < 10).slice(0, 10);
   }
   return {
     pig: oneOf(d.pig, CHOICE_IDS.pig, DEFAULTS.pig),
@@ -45,6 +47,7 @@ function sanitize(raw) {
     difficulty: oneOf(d.difficulty, CHOICE_IDS.difficulty, DEFAULTS.difficulty),
     muted: d.muted === true,
     autoAccel: typeof d.autoAccel === 'boolean' ? d.autoAccel : null,
+    controls: d.controls === 'joystick' ? 'joystick' : 'buttons',
     name: cleanName(d.name),
     ipConsent: d.ipConsent === true,
     best,

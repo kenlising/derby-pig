@@ -2,7 +2,7 @@
 // `skill` is the pig's own active ability (key E or the 🐽 button), cooldown in seconds.
 export const PIGS = Object.freeze([
   {
-    id: 'rosie', name: 'Rosie', color: 0xff9ab8, snout: 0xf07898,
+    id: 'rosie', name: 'Mae', color: 0xff9ab8, snout: 0xf07898,
     trait: 'All-Rounder', desc: 'Good at everything, great at nothing.',
     mods: {}, perks: {},
     skill: { id: 'pep', name: 'Pep Talk', icon: '💪', desc: 'Shake off bad effects and dash ahead.', cooldown: 14 },
@@ -32,10 +32,34 @@ export const PIGS = Object.freeze([
     skill: { id: 'lucky', name: 'Lucky Dip', icon: '🍀', desc: 'Pull a fresh power-up out of thin air.', cooldown: 18 },
   },
   {
-    id: 'mossy', name: 'Mossy', color: 0x8cc47a, snout: 0x6aa458,
+    id: 'mossy', name: 'Chieyha', color: 0x8cc47a, snout: 0x6aa458,
     trait: 'Gassy', desc: 'Bigger farts: a stronger start and longer boosts.',
     mods: { boostTime: 1.3 }, perks: { fartMul: 1.5 },
     skill: { id: 'jet', name: 'Fart Jet', icon: '🌬️', desc: 'Jet forward; pigs behind you get dizzy.', cooldown: 15 },
+  },
+  {
+    id: 'pepper', name: 'Pepper', color: 0xe8534a, snout: 0xc23a33,
+    trait: 'Hot Trotter', desc: 'Highest top speed, but burns energy faster.',
+    mods: { maxSpeed: 1.05, drain: 1.25 }, perks: {},
+    skill: { id: 'blaze', name: 'Hot Sauce', icon: '🌶️', desc: 'A fiery dash that burns through mud and syrup.', cooldown: 15 },
+  },
+  {
+    id: 'biscuit', name: 'Biscuit', color: 0xdcae74, snout: 0xb98450,
+    trait: 'Snack Hunter', desc: 'Gets a little more from every snack.',
+    mods: { foodGain: 1.12 }, perks: {},
+    skill: { id: 'magnet', name: 'Snack Magnet', icon: '🧲', desc: 'Gobble up every snack close by.', cooldown: 16 },
+  },
+  {
+    id: 'ziggy', name: 'Ziggy', color: 0xa77bd9, snout: 0x8458b8,
+    trait: 'Trickster', desc: 'Grippy in turns and slippery to debuffs.',
+    mods: { turnRate: 1.08, grip: 1.1 }, perks: { debuffChanceMul: 0.7 },
+    skill: { id: 'trick', name: 'Topsy Trick', icon: '🌀', desc: 'Flips the steering of pigs just ahead.', cooldown: 17 },
+  },
+  {
+    id: 'coco', name: 'Coco', color: 0x7a4a2e, snout: 0x9c6646, spots: 0xf2e2c8,
+    trait: 'Tough Cookie', desc: 'Sturdy and hard to knock around.',
+    mods: { mass: 1.2, accel: 0.95 }, perks: {},
+    skill: { id: 'bubble', name: 'Bubble Up', icon: '🫧', desc: 'Blow yourself a Bubble Shield.', cooldown: 18 },
   },
 ]);
 

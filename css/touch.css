@@ -36,10 +36,11 @@
   .hud-slots { display: none; }
 }
 
-/* Narrow (portrait phone) screens: slimmer meter, colour tells the zone. */
+/* Narrow (portrait phone) screens: a slimmer meter with a small label. */
 @media (max-width: 560px) {
-  .hud .meter { width: 96px; }
-  .hud .meter-label { display: none; }
+  .hud .meter { width: 104px; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .hud .meter .meter-track { flex: none; }
+  .hud .meter-label { font-size: 12px; }
   .hud-rank { font-size: 32px; }
 }
 
@@ -47,4 +48,28 @@
 @media (max-height: 430px) {
   .minimap { width: 80px; height: 80px; }
   .hud-rank { font-size: 30px; }
+}
+
+/* Thumb joystick (Settings → Joystick steering). */
+.touch-stick {
+  pointer-events: auto;
+  position: relative;
+  width: clamp(120px, 34vmin, 170px);
+  height: clamp(120px, 34vmin, 170px);
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 0, rgba(255, 255, 255, 0.6) 70%);
+  touch-action: none;
+}
+.stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: var(--gold);
+  transform: translate(calc(-50% + var(--kx, 0%)), calc(-50% + var(--ky, 0%)));
+  pointer-events: none;
 }

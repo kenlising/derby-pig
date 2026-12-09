@@ -4,7 +4,7 @@ const freeze = (o) => Object.freeze(o);
 export const TUNING = freeze({
   step: 1 / 60,
   laps: 3,
-  racerCount: 6,
+  racerCount: 8, // phones stay smooth and roads stay readable with 8
   raceTimeLimit: 480,
 
   racer: freeze({
@@ -38,7 +38,7 @@ export const TUNING = freeze({
     feedPerPress: 2.6,
     feedingTime: 5,
     countdownTime: 2.5,
-    drainPerSec: 1.4,
+    drainPerSec: 3,
     boostDrainMul: 1.5,
   }),
 
@@ -52,11 +52,16 @@ export const TUNING = freeze({
 
   // Spring pads bounce a pig over everything; moving obstacles knock pigs into a spin.
   spring: freeze({ hop: 0.8, boost: 0.7 }),
+  // Slimming platforms: a quick workout burns energy off (great when heavy).
+  slim: freeze({ energy: 24, cooldown: 1.5 }),
   movers: freeze({ radius: 2.4, spin: 0.9, safeTime: 1.5, shove: 3 }),
 
   items: freeze({
     boxRespawn: 5,
-    foodRespawn: 8,
+    // Food drops at random spots: a shadow shows where, then it falls from the sky.
+    foodRespawn: freeze({ min: 2, max: 4.5 }),
+    foodDropTime: 1.4,
+    foodSpread: 0.72, // how far from the middle of the road food can land (0..1)
     debuffChance: 0.25,
     pickupRadius: 1.3,
     turboTime: 1.6,

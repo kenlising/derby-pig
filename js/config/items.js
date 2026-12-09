@@ -38,9 +38,11 @@ export const EFFECTS = Object.freeze({
   rolling: { speed: 1.25, accel: 2.2, steamroll: true },
   charge: { speed: 1.15, accel: 1.8, steamroll: true }, // Truffle's Body Slam
   ghost: { untouchable: true },
+  blaze: { speed: 1.2, accel: 2 }, // Pepper's Hot Sauce: no sticky or muddy slowdowns
   hop: { untouchable: true }, // Dottie's Hop
   gatling: {}, // spitting corn kernels
   shield: {},
+  workout: {}, // just stepped off a slimming platform
   spin: { speed: 0.3, noControl: true, negative: true },
   stun: { speed: 0.15, noControl: true, negative: true },
   slow: { speed: 0.65, negative: true },

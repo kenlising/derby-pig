@@ -16,7 +16,7 @@ export function createRenderer(container, { onContextLost } = {}) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Portrait phones get a wider view so the track ahead stays visible.
-    camera.fov = camera.aspect < 1 ? 85 : 70;
+    camera.fov = camera.aspect < 1 ? 80 : 70;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(container);

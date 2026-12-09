@@ -22,7 +22,7 @@ import { stepCountdown, stepFeeding } from './start-phase.js';
  * Computer pigs fill the remaining spots.
  */
 export function createRace({ mapId, length = 'medium', difficulty = 'normal', seed = 1, entrants = [], laps = TUNING.laps }) {
-  const map = getMap(mapId, length);
+  const map = getMap(mapId, length, difficulty);
   const track = buildTrack(map);
   const rng = createRng(seed);
 
@@ -41,7 +41,7 @@ export function createRace({ mapId, length = 'medium', difficulty = 'normal', se
     difficulty, diff: getDifficulty(difficulty),
     racers,
     standings: [...racers],
-    pickups: createPickups(map, track),
+    pickups: createPickups(map, track, rng),
     hazards: createHazards(map, track),
     movers: createMovers(map, track),
     projectiles: [],

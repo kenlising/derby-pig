@@ -34,11 +34,13 @@ export const localDriver = (race, playerId) => ({
  * online: { resultsActions(), extraNodes, spectate } or null for single-player.
  * Spectators (joined mid-race) watch pig `playerId` but control nothing.
  */
-export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver, online = null, onSave, onRestart, onQuit }) {
+/** coach (optional): makes a tutorial coach box, see app/tutorial.js. */
+export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver, online = null, coach = null, onSave, onRestart, onQuit }) {
   const player = race.racers[playerId];
   const spectate = !!online?.spectate;
   const viewer = spectate ? -1 : playerId; // whose duels, sounds and results are "mine"
-  const knownSecrets = save.secrets[mapId] || [];
+  const versionKey = bestKey(mapId, race.map.size); // best times and secrets are per length
+  const knownSecrets = save.secrets[versionKey] || [];
 
   const controller = createController();
   controller.setAutoAccel(save.autoAccel ?? isTouchDevice());
@@ -47,11 +49,12 @@ export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver,
   const hud = createHud(race, playerId, { knownSecrets, onPause: () => pause() });
   const feeding = spectate ? null : createFeedingOverlay(race, playerId, controller);
   const duel = createDuelOverlay(race, viewer, controller);
-  const touch = !spectate && isTouchDevice() ? createTouchControls(controller) : null;
+  const touch = !spectate && isTouchDevice() ? createTouchControls(controller, { joystick: save.controls === 'joystick' }) : null;
   touch?.setGasVisible(!controller.autoAccel);
 
+  const coachBox = coach?.({ race, playerId, touch: !!touch, onQuit });
   const layer = el('div', { class: 'race-ui' }, [
-    hud.node, toasts.node, touch?.node, feeding?.node, duel.node, ...(online?.extraNodes || []),
+    hud.node, toasts.node, touch?.node, feeding?.node, duel.node, coachBox?.node, ...(online?.extraNodes || []),
   ]);
   uiRoot.replaceChildren(layer);
 
@@ -59,7 +62,7 @@ export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver,
     toasts,
     hud,
     onSecret: (index) => {
-      const list = (save.secrets[mapId] ||= []);
+      const list = (save.secrets[versionKey] ||= []);
       if (!list.includes(index)) list.push(index);
       onSave();
     },
@@ -74,6 +77,8 @@ export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver,
       const events = driver.drainEvents();
       view.handleEvents(events);
       feedback(events);
+      coachBox?.onEvents(events);
+      coachBox?.update(dt);
       view.render(dt, time);
       if (layer.dataset.phase !== race.phase) layer.dataset.phase = race.phase;
       hud.update();
@@ -94,11 +99,10 @@ export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver,
 
   function showResults() {
     const me = race.results.find((r) => r.id === viewer);
-    const key = bestKey(mapId, race.map.size);
-    const best = save.best[key];
+    const best = save.best[versionKey];
     const isNewBest = !!me?.finished && (!best || me.time < best);
     if (isNewBest) {
-      save.best[key] = me.time;
+      save.best[versionKey] = me.time;
       onSave();
     }
     const actions = online

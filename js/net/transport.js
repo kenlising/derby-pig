@@ -10,8 +10,13 @@ import { MAX_PLAYERS } from './lobby-state.js';
 
 const SERVER = Object.freeze({ host: '0.peerjs.com', port: 443, path: '/', secure: true });
 // STUN servers only tell each browser its public address, so the two can meet.
-const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
-const CONNECT_TIMEOUT = 12000;
+// Several, in case one is slow or blocked on someone's network.
+const ICE_SERVERS = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
+const SERVER_TIMEOUT = 12000; // reaching the matchmaking server
+const JOIN_TIMEOUT = 25000; // the direct link can be slow on mobile data
 
 let loading = null;
 /** Load the bundled PeerJS file (same site only, allowed by the page's security policy). */
@@ -27,16 +32,29 @@ function loadPeerJs() {
   return loading;
 }
 
-/** Errors carry a short `kind`: 'taken', 'unavailable', 'network' or 'other'. */
+/**
+ * Errors carry a short `kind`: 'taken' (id in use), 'unavailable' (no such room),
+ * 'blocked' (the room exists but our networks couldn't link up), 'network' or 'other'.
+ */
 const KIND = { 'unavailable-id': 'taken', 'peer-unavailable': 'unavailable', network: 'network', 'server-error': 'network', 'socket-error': 'network' };
 const fail = (kind, message) => Object.assign(new Error(message), { kind });
 
-/** Register our id with the PeerJS server. */
+/** Register our id with the PeerJS server (one retry if the server hiccups). */
 async function openPeer(id) {
+  try {
+    return await openPeerOnce(id);
+  } catch (err) {
+    if (err.kind !== 'network') throw err;
+    await new Promise((ok) => setTimeout(ok, 1500));
+    return openPeerOnce(id);
+  }
+}
+
+async function openPeerOnce(id) {
   const Peer = await loadPeerJs();
   return new Promise((resolve, reject) => {
     const peer = new Peer(id, { ...SERVER, config: { iceServers: ICE_SERVERS }, debug: 0 });
-    const timer = setTimeout(() => { peer.destroy(); reject(fail('network', 'Timed out')); }, CONNECT_TIMEOUT);
+    const timer = setTimeout(() => { peer.destroy(); reject(fail('network', 'Timed out')); }, SERVER_TIMEOUT);
     peer.once('open', () => { clearTimeout(timer); resolve(peer); });
     peer.once('error', (err) => { clearTimeout(timer); peer.destroy(); reject(fail(KIND[err.type] || 'other', err.type || 'error')); });
   });
@@ -111,7 +129,14 @@ export async function joinRoom(myId, hostId) {
       peer.destroy();
       if (open) on.close();
     };
-    const timer = setTimeout(() => { end(); reject(fail('unavailable', 'Timed out')); }, CONNECT_TIMEOUT);
+    const blocked = () => {
+      clearTimeout(timer);
+      end();
+      reject(fail('blocked', 'Direct connection failed'));
+    };
+    // The room answered but no direct link formed in time (or the browser gave up).
+    const timer = setTimeout(blocked, JOIN_TIMEOUT);
+    conn.on('iceStateChanged', (state) => !open && state === 'failed' && blocked());
     peer.on('error', (err) => {
       if (open) return;
       clearTimeout(timer);

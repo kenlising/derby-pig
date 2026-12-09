@@ -86,3 +86,11 @@ body.in-menu { background: linear-gradient(160deg, #ffd6ec, #9fd8ff); }
   .choice-group.with-stage { grid-template-columns: 1fr; }
   .pig-stage { justify-self: center; margin-bottom: var(--gap); }
 }
+
+/* Big friendly tutorial button under the title. */
+.tutorial-btn {
+  margin-top: 10px;
+  background: #fff;
+  border-color: var(--pink-dark);
+  font-size: clamp(14px, 2.6vmin, 18px);
+}

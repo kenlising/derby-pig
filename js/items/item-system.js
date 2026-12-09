@@ -50,7 +50,7 @@ export function applyDebuff(race, racer, id) {
   return true;
 }
 
-/** Boost yourself and make pigs close behind you dizzy (Mega Fart, Mossy's Fart Jet). */
+/** Boost yourself and make pigs close behind you dizzy (Mega Fart, Chieyha's Fart Jet). */
 export function fartBlast(race, racer, boostTime, range, dizzyTime) {
   addEffect(racer, 'boost', boostTime * racer.stats.boostTime);
   for (const o of race.racers) {

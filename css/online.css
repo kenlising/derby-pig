@@ -80,3 +80,4 @@
 .spinner { font-size: 64px; margin: 0; animation: bob 0.9s ease-in-out infinite alternate; }
 @keyframes bob { to { transform: translateY(-14px) rotate(12deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.host-tip { font-size: 0.85em; font-weight: 600; opacity: 0.8; max-width: 480px; margin: 6px auto 0; }

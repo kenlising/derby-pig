@@ -30,6 +30,7 @@ html, body {
   -webkit-user-select: none;
   user-select: none;
   overscroll-behavior: none;
+  touch-action: manipulation; /* no double-tap zoom */
 }
 
 #view, #ui { position: fixed; inset: 0; }

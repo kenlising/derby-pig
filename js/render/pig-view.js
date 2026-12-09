@@ -15,6 +15,8 @@ const BALL_RADIUS = 1.35;
 const HOP_TIME = 0.8;
 const HOP_HEIGHT = 2.4;
 const HEAD_Z = 0.85;
+const BUBBLE_R = 2.7; // big enough for the head, accessory and skates
+const BUBBLE_Y = 2;
 const HEAD_Y = 2.35;
 const HEAD_SIZE = 1.14; // big chibi head
 
@@ -55,16 +57,27 @@ export function buildPig(racer) {
   const ball = buildBall(skin, snoutMat);
   ball.visible = false;
 
-  const shield = mesh(geo.ball(2.2), mat(0x9be7ff, { opacity: 0.3, smooth: true }), 0, 1.6, 0);
+  // Bubble shield: a shimmering bubble with a bright rim, sized to the whole pig.
+  const shieldRim = mesh(geo.smoothTorus(BUBBLE_R * 0.98, 0.06, Math.PI * 2), mat(0xe8fbff, { emissive: 0x3aa8d8, smooth: true }), 0, 0, 0);
+  const shield = group(
+    mesh(geo.ball(BUBBLE_R), mat(0x9be7ff, { opacity: 0.28, emissive: 0x1a5a7a, smooth: true })),
+    shieldRim,
+    mesh(geo.ball(0.35), mat(WHITE, { opacity: 0.7, emissive: 0x888888, smooth: true }), -1.1, 1.4, 1.5), // shine
+  );
+  shield.position.y = BUBBLE_Y;
   shield.visible = false;
-  const ghost = mesh(geo.ball(2.3), mat(WHITE, { opacity: 0.35, smooth: true }), 0, 1.6, 0);
+  const ghost = mesh(geo.ball(BUBBLE_R + 0.1), mat(WHITE, { opacity: 0.35, smooth: true }), 0, BUBBLE_Y, 0);
   ghost.visible = false;
+  // Dizzy stars circle the head after a spin-out, stun or dizzy spell.
+  const stars = group(...[0, 1, 2].map((i) => mesh(geo.smoothCone(0.22, 0.3), mat(0xffe14d, { emissive: 0x806000, smooth: true }),
+    Math.cos(i * 2.1) * 0.9, 0, Math.sin(i * 2.1) * 0.9)));
+  stars.visible = false;
   const shadow = mesh(geo.disc(1.4), mat(0x000000, { opacity: 0.25 }), 0, 0.22, 0);
 
-  const lift = group(model, ball, shield, ghost); // everything that leaves the ground when hopping
+  const lift = group(model, ball, shield, ghost, stars); // everything that leaves the ground when hopping
   const root = group(lift, shadow);
   return {
-    root, lift, model, ball, tummy, head, tail, legs, shield, ghost, shadow,
+    root, lift, model, ball, tummy, head, tail, legs, shield, ghost, stars, shadow,
     eyes: head.getObjectByName('eyes'),
     flames: findFlames(legs),
     stride: Math.random() * 6, cheer: 0, twirl: 0,
@@ -143,6 +156,31 @@ const ACCESSORIES = {
     scaled(ball(0.16, 0x5fcf4a, 0.14, 0.32, 0), 1.4, 0.4, 0.8).rotateZ(0.4),
     scaled(ball(0.16, 0x5fcf4a, -0.14, 0.3, 0), 1.4, 0.4, 0.8).rotateZ(-0.4),
   ).translateY(0.78),
+  pepper: () => group( // cool sunglasses
+    ...[1, -1].map((s) => scaled(ball(0.22, 0x1a1a1a, s * 0.33, 0, 0), 1.1, 0.8, 0.35)),
+    mesh(geo.roundCyl(0.03, 0.03, 0.3), mat(0x1a1a1a, { smooth: true }), 0, 0.02, -0.02).rotateZ(Math.PI / 2),
+  ).translateY(0.17).translateZ(0.8),
+  biscuit: () => group( // a tall chef's hat
+    mesh(geo.roundCyl(0.38, 0.38, 0.45), mat(WHITE, { smooth: true }), 0, 0, 0),
+    scaled(ball(0.5, WHITE, 0, 0.4, 0), 1, 0.65, 1),
+  ).translateY(0.92).rotateX(-0.1),
+  ziggy: () => { // a propeller cap (the propeller spins in animatePig)
+    const prop = group(
+      scaled(ball(0.3, 0xffe14d, 0.3, 0, 0), 1, 0.12, 0.35),
+      scaled(ball(0.3, 0x55c8ff, -0.3, 0, 0), 1, 0.12, 0.35),
+    );
+    prop.name = 'propeller';
+    prop.position.y = 0.42;
+    return group(
+      scaled(ball(0.6, 0xff4f9a, 0, 0, 0), 1, 0.5, 1),
+      mesh(geo.roundCyl(0.03, 0.03, 0.3), mat(0x333333, { smooth: true }), 0, 0.28, 0),
+      prop,
+    ).translateY(0.66);
+  },
+  coco: () => group( // a cherry on top
+    ball(0.2, 0xe0203a, 0, 0, 0),
+    mesh(geo.roundCyl(0.025, 0.025, 0.3), mat(0x3f8f2f, { smooth: true }), 0.05, 0.22, 0).rotateZ(-0.3),
+  ).translateY(0.98),
 };
 
 function buildAccessory(pigId) {
@@ -288,10 +326,28 @@ export function animatePig(view, racer, dt, time) {
 
   updateTummy(view, racer, dt);
   updateBlink(view, dt);
+  view.propeller ??= head.getObjectByName('propeller') || false;
+  if (view.propeller) view.propeller.rotation.y += dt * (6 + Math.abs(racer.speed));
   head.rotation.x = Math.sin(time * 3 + racer.id) * 0.06;
   head.rotation.z = Math.sin(time * 2 + racer.id) * 0.05; // a cute little head tilt
 
+  // Bubbles grow with a chubby pig and wobble gently.
+  const fit = 1 + (view.size - 1) * 0.95;
   shield.visible = !!racer.effects.shield;
+  if (shield.visible) {
+    const wob = Math.sin(time * 5) * 0.03;
+    shield.scale.set(fit + wob, fit - wob, fit + wob);
+    shield.position.y = BUBBLE_Y * fit;
+    view.shield.children[1].rotation.set(Math.PI / 2 + Math.sin(time * 2) * 0.4, time, 0);
+  }
+  ghost.scale.setScalar(fit);
+  ghost.position.y = BUBBLE_Y * fit;
+  const dizzy = racer.effects.spin || racer.effects.stun || racer.effects.dizzy;
+  view.stars.visible = !!dizzy && !rolling;
+  if (dizzy) {
+    view.stars.position.set(0, head.position.y + 1.3, head.position.z);
+    view.stars.rotation.y = time * 6;
+  }
   head.position.z = HEAD_Z + view.headForward + (racer.effects.gatling ? Math.sin(time * 60) * 0.08 : 0); // rat-a-tat
   const boosting = !!racer.effects.boost;
   for (const f of view.flames) f.scale.setScalar(boosting ? 1.4 + Math.random() * 0.6 : 0.6);

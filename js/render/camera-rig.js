@@ -21,8 +21,12 @@ export function createCameraRig(camera) {
       desired.set(racer.x + Math.sin(a) * 12, 6, racer.z + Math.cos(a) * 12);
       look.set(racer.x, 1.5, racer.z);
     } else {
-      desired.set(racer.x - fx * 9.5, 4.8, racer.z - fz * 9.5);
-      look.set(racer.x + fx * 6, 1.6, racer.z + fz * 6);
+      // Tall portrait screens see less to the sides, so the camera backs off
+      // and rises: both orientations then show about the same stretch of road.
+      const k = Math.min(1.6, Math.max(1, Math.sqrt(1.1 / camera.aspect)));
+      const back = 9.5 * k;
+      desired.set(racer.x - fx * back, 4.8 * (0.6 + 0.4 * k * k), racer.z - fz * back);
+      look.set(racer.x + fx * 6 * k, 1.6, racer.z + fz * 6 * k);
     }
     const k = snapped ? 1 - Math.exp(-dt * (phase === 'countdown' ? 2.5 : 6)) : 1;
     camera.position.lerp(desired, k);

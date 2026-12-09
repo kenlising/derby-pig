@@ -25,7 +25,8 @@ export function createRaceView(gfx, race, playerId) {
   const pigs = race.racers.map((r) => buildPig(r));
   const decor = buildDecor(race);
   const movers = createMoversView(race);
-  const world = group(buildTrackView(race), decor.root, movers.root, props.root, fx.root, ...pigs.map((p) => p.root));
+  const trackView = buildTrackView(race);
+  const world = group(trackView.root, decor.root, movers.root, props.root, fx.root, ...pigs.map((p) => p.root));
   scene.add(world);
 
   const rig = createCameraRig(gfx.camera);
@@ -61,6 +62,10 @@ export function createRaceView(gfx, race, playerId) {
         case 'skill': fx.spawn('sparkle', r.x, 2.5, r.z, 8); break;
         case 'bonk': fx.spawn(e.result === 'smash' ? 'confetti' : 'splat', e.x, 1.5, e.z, 12); break;
         case 'spring': fx.spawn('sparkle', r.x, 0.8, r.z, 10); break;
+        case 'slim':
+          fx.spawn('sparkle', r.x, 2, r.z, 12);
+          deflate(pigs[e.racer], 0.6);
+          break;
         case 'finish':
           cheer(pigs[e.racer], 1.5);
           fx.spawn('confetti', r.x, 3, r.z, 24);
@@ -86,6 +91,7 @@ export function createRaceView(gfx, race, playerId) {
     props.update(time);
     movers.update(time);
     decor.update(dt, time);
+    trackView.update(time);
     fx.update(dt);
     rig.update(player, race.phase, dt, time);
     gfx.render(scene);

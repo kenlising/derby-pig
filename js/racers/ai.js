@@ -84,7 +84,7 @@ function desiredLateral(race, r) {
     }
   }
   for (const h of race.hazards) {
-    if (isHelpfulHazard(h.type)) continue;
+    if (isHelpfulHazard(h.type) || (h.type === 'slim' && r.energy > TUNING.hunger.heavyAbove - 5)) continue;
     const ahead = loopDelta(r.lastS, h.s, L);
     if (ahead > 0 && ahead < 35 && Math.abs(lateral - h.lateral) < h.r + 2) {
       lateral = h.lateral + (lateral >= h.lateral ? 1 : -1) * (h.r + 2.5);
@@ -136,6 +136,10 @@ function wantsSkill(race, r, steerErr, dt) {
     case 'hop': return nearestPig(race, r) < 6 || race.projectiles.some((p) => p.owner !== r.id && Math.hypot(p.x - r.x, p.z - r.z) < 14);
     case 'gobble': return r.energy < H.perfectMin - 12 || r.energy > H.perfectMax + 12;
     case 'lucky': return !r.item;
+    case 'blaze': return hasNegative(r) || !!(r.effects.mudded || r.effects.sticky) || Math.abs(steerErr) < 0.1;
+    case 'magnet': return r.energy < H.perfectMin && race.pickups.some((p) => p.kind === 'food' && p.active && Math.hypot(p.x - r.x, p.z - r.z) < 30);
+    case 'trick': return race.racers.some((o) => o !== r && o.progress > r.progress && o.progress - r.progress < 40);
+    case 'bubble': return !r.effects.shield && (nearestPig(race, r) < 10 || race.projectiles.some((p) => p.owner !== r.id && Math.hypot(p.x - r.x, p.z - r.z) < 20));
     default: return Math.abs(steerErr) < 0.15; // jet
   }
 }
