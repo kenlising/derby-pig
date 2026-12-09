@@ -59,8 +59,9 @@ export const TUNING = freeze({
   items: freeze({
     boxRespawn: 5,
     // Food drops at random spots: a shadow shows where, then it falls from the sky.
-    foodRespawn: freeze({ min: 2, max: 4.5 }),
-    foodDropTime: 1.4,
+    foodRespawn: freeze({ min: 1.5, max: 3 }),
+    foodDropTime: 1.2,
+    foodPerSpot: 4, // pieces of food on the road for each food spot on the map
     foodSpread: 0.72, // how far from the middle of the road food can land (0..1)
     debuffChance: 0.25,
     pickupRadius: 1.3,

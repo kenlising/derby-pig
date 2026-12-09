@@ -12,7 +12,6 @@ import { pathPointAt } from './path.js';
 import { trackPointAt } from './track.js';
 
 const I = TUNING.items;
-const FOOD_LANES = [-0.55, 0, 0.55];
 const BOX_LANES = [-0.6, -0.2, 0.2, 0.6];
 
 function makePickup(kind, type, track, s, lateralFrac, p = trackPointAt(track, s)) {
@@ -43,7 +42,7 @@ export function createPickups(map, track, rng = createRng(1)) {
     placeFood(p, track, rng);
     list.push(p);
   };
-  for (let i = 0; i < map.food.length * FOOD_LANES.length; i++) roaming(small);
+  for (let i = 0; i < map.food.length * I.foodPerSpot; i++) roaming(small);
   for (let i = 0; i < map.bigFood.length; i++) roaming(big);
   for (const t of map.boxes) for (const lane of BOX_LANES) list.push(makePickup('box', 'mystery', track, t * L, lane));
 
