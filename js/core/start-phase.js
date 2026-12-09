@@ -1,5 +1,6 @@
 // Before the race: the feeding frenzy (mash to feed!), a countdown,
 // then every pig farts to launch off the line.
+import { SKILL_FIRST_READY } from '../config/pigs.js';
 import { TUNING } from '../config/tuning.js';
 import { addEffect } from '../racers/effects.js';
 import { fartQuality, feed } from '../racers/hunger.js';
@@ -37,6 +38,7 @@ function launch(race) {
     addEffect(r, 'boost', TUNING.fart[quality] * r.perks.fartMul * r.stats.boostTime);
     r.speed = r.stats.maxSpeed * TUNING.fart.launchSpeed;
     r.duelCooldown = TUNING.duel.startGrace;
+    r.skillCd = SKILL_FIRST_READY;
     emit(race, 'fart', { racer: r.id, quality });
   }
   setPhase(race, 'racing');

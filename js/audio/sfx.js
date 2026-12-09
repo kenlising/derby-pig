@@ -102,6 +102,12 @@ const SOUNDS = {
   lap: () => [784, 988].forEach((f, i) => tone('triangle', f, f, 0.15, 0.18, i * 0.1)),
   finish: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.2, 0.18, i * 0.12)),
   click: () => tone('sine', 800, 600, 0.05, 0.1),
+  pew: () => tone('square', 900, 500, 0.04, 0.05),
+  zap: () => { tone('sawtooth', 1200, 80, 0.4, 0.2); noise(0.3, 2500, 0.2, 1); },
+  skill: () => [440, 660, 880].forEach((f, i) => tone('triangle', f, f * 1.2, 0.09, 0.16, i * 0.05)),
+  boing: () => { tone('sine', 220, 880, 0.25, 0.3); tone('triangle', 330, 990, 0.2, 0.12, 0.05); },
+  bonk: () => { noise(0.15, 500, 0.4, 1); tone('square', 200, 90, 0.15, 0.15); },
+  cheer: () => [659, 784, 988, 1319].forEach((f, i) => tone('triangle', f, f, 0.12, 0.12, i * 0.08)),
 };
 
 export function play(name, options = {}) {

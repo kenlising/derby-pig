@@ -56,11 +56,39 @@
   cursor: pointer;
 }
 
-.hud-item {
+/* Item and skill slots, bottom centre. */
+.hud-slots {
   position: absolute;
   bottom: calc(var(--gap) * 2 + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  gap: var(--gap);
+  align-items: flex-end;
+}
+.hud-skill {
+  position: relative;
+  overflow: hidden;
+  width: clamp(46px, 9vmin, 68px);
+  height: clamp(46px, 9vmin, 68px);
+  display: grid;
+  place-items: center;
+  font-size: clamp(24px, 5vmin, 38px);
+  background: rgba(255, 255, 255, 0.9);
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+}
+/* Recharging: a grey shade drains away as the skill comes back. */
+.hud-skill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  top: calc((1 - var(--cool, 0)) * 100%);
+  background: rgba(40, 30, 40, 0.55);
+}
+.hud-skill:not(.cooling) { box-shadow: 0 0 0 3px var(--gold); }
+.hud-skill kbd { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; z-index: 1; }
+.hud-item {
   width: clamp(56px, 11vmin, 84px);
   height: clamp(56px, 11vmin, 84px);
   display: grid;

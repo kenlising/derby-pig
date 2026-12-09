@@ -92,3 +92,30 @@
   font-weight: 800;
   white-space: nowrap;
 }
+
+/* Podium finish: a bouncing pig between party poppers. */
+.cheer-pigs { display: flex; justify-content: center; gap: 12px; font-size: clamp(34px, 8vmin, 60px); }
+.cheer-pigs span { display: inline-block; animation: cheer-hop 0.6s ease-in-out infinite alternate; }
+.cheer-pigs span:nth-child(2) { animation-name: cheer-twirl; animation-duration: 1.2s; }
+.cheer-pigs.rank-1 span:nth-child(2) { font-size: 1.3em; }
+@keyframes cheer-hop { to { transform: translateY(-12px) rotate(-12deg); } }
+@keyframes cheer-twirl {
+  0% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-18px) rotate(180deg); }
+  100% { transform: translateY(0) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) { .cheer-pigs span { animation: none; } }
+
+/* "You're watching" banner for players who joined mid-race. */
+.spectate-banner {
+  position: absolute;
+  bottom: calc(var(--gap) * 2 + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.9);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 6px 14px;
+  font-weight: 800;
+  pointer-events: none;
+}

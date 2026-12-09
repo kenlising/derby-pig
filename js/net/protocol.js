@@ -5,12 +5,13 @@ import { CHOICES } from '../combat/duel.js';
 import { FOODS } from '../config/food.js';
 import { DEBUFF_IDS, EFFECTS, POWERUP_IDS } from '../config/items.js';
 import { TUNING } from '../config/tuning.js';
+import { SHOT_KINDS } from '../items/projectiles.js';
 import { cleanName } from '../shared/names.js';
 import { CHOICE_IDS, RANDOM } from '../shared/random-choice.js';
 import { int, listOf, mapOf, num, oneOf } from './checks.js';
 import { EMOTES, MAX_PLAYERS } from './lobby-state.js';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2; // bump when messages change, so old and new pages don't mix
 export const MAX_GUEST_CHARS = 512;
 export const MAX_HOST_CHARS = 16 * 1024;
 
@@ -18,7 +19,7 @@ const N = TUNING.racerCount;
 const WORLD = 5000;
 const EFFECT_IDS = Object.keys(EFFECTS);
 const PHASES = ['feeding', 'countdown', 'racing', 'duel', 'finished'];
-const RESULTS = ['slam', 'blocked', 'dodged', 'bonk', 'shielded', 'steamroll'];
+const RESULTS = ['slam', 'blocked', 'dodged', 'bonk', 'shielded', 'steamroll', 'hit', 'smash'];
 const RACER_KEYS = Array.from({ length: N }, (_, i) => String(i));
 const withRandom = (ids) => [...ids, RANDOM];
 
@@ -32,6 +33,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 const GUEST = {
   ping: () => ({}), // "still here", once a second
+  vote: () => ({}), // rematch, please!
   hello: (m) => ({ v: int(m.v, 0, 999, 0), name: name(m.name) ?? '', pig: oneOf(m.pig, withRandom(CHOICE_IDS.pig), RANDOM), skates: oneOf(m.skates, withRandom(CHOICE_IDS.skates), RANDOM) }),
   pick: (m) => ({
     name: name(m.name) ?? undefined,
@@ -54,6 +56,7 @@ const GUEST = {
       i: flag(m.i),
       d: oneOf(m.d, CHOICES, null),
       dn: int(m.dn, 0, 1e6, 0),
+      k: flag(m.k), // use your pig's skill
     };
   },
 };
@@ -90,6 +93,7 @@ export function validateLobby(l) {
     quick: l.quick === true,
     settings: {
       map: oneOf(l.settings?.map, withRandom(CHOICE_IDS.map), RANDOM),
+      length: oneOf(l.settings?.length, withRandom(CHOICE_IDS.length), 'medium'),
       difficulty: oneOf(l.settings?.difficulty, withRandom(CHOICE_IDS.difficulty), RANDOM),
     },
     countdown: int(l.countdown, 0, 999, null),
@@ -116,10 +120,12 @@ const EVENT_FIELDS = {
   result: (v) => oneOf(v, RESULTS),
   quick: (v) => (v === true ? true : null),
   choices: (v) => mapOf(v, RACER_KEYS, (c) => oneOf(c, CHOICES), 2),
+  shot: (v) => oneOf(v, SHOT_KINDS),
 };
 export const NET_EVENTS = Object.freeze([
   'count', 'fart', 'eat', 'box', 'item', 'debuff', 'blocked', 'useItem', 'pad', 'roll', 'hiccup',
   'cornHit', 'splat', 'secret', 'lap', 'finish', 'raceOver', 'phase', 'duelStart', 'duelResult', 'duelEnd',
+  'skill', 'blast', 'kernel', 'bonk', 'spring',
 ]);
 
 function netEvent(e) {
@@ -135,9 +141,9 @@ function netEvent(e) {
   return out;
 }
 
-/** Racer row in a snapshot: [x, z, heading, speed, energy, item, laps, progress, rank, finished, finishTime, effects, autopilot] */
+/** Racer row in a snapshot: [x, z, heading, speed, energy, item, laps, progress, rank, finished, finishTime, effects, autopilot, skillCd] */
 const racerRow = (row) => {
-  if (!Array.isArray(row) || row.length !== 13) return null;
+  if (!Array.isArray(row) || row.length !== 14) return null;
   const x = coord(row[0]);
   const z = coord(row[1]);
   const effects = mapOf(row[11], EFFECT_IDS, (t) => num(t, 0, 60));
@@ -155,10 +161,17 @@ const racerRow = (row) => {
     finishTime: num(row[10], 0, 1e5, 0),
     effects,
     autopilot: flag(row[12]),
+    skillCd: num(row[13], 0, 60, 0),
   };
 };
 
 const point = (p) => (Array.isArray(p) && p.length === 2 && coord(p[0]) != null && coord(p[1]) != null ? { x: p[0], z: p[1] } : null);
+/** Shots: [x, z, kind number] */
+const shot = (p) => {
+  const kind = Array.isArray(p) && p.length === 3 ? SHOT_KINDS[int(p[2], 0, SHOT_KINDS.length - 1, -1)] : null;
+  const at = kind && point([p[0], p[1]]);
+  return at ? { ...at, kind } : null;
+};
 
 const duelState = (d) => {
   if (d == null) return null;
@@ -192,12 +205,13 @@ const resultRow = (r) => {
     finished: r.finished === true,
     time: num(r.time, 0, 1e5, null),
     bestLap: num(r.bestLap, 0, 1e5, null),
+    projected: r.projected === true,
   };
 };
 
 function validateSnapshot(m) {
   const racers = listOf(m.r, N, racerRow);
-  const projectiles = listOf(m.pj ?? [], 64, point);
+  const projectiles = listOf(m.pj ?? [], 96, shot);
   const pies = listOf(m.pi ?? [], 64, point);
   const duel = duelState(m.d);
   if (!racers || !projectiles || !pies || duel === undefined || typeof m.pk !== 'string' || !/^[01]{0,400}$/.test(m.pk)) return null;
@@ -229,10 +243,12 @@ const HOST = {
     return {
       seed: int(m.seed, 0, 2 ** 32 - 1, 1),
       map,
+      length: oneOf(m.length, CHOICE_IDS.length, 'medium'),
       difficulty: oneOf(m.difficulty, CHOICE_IDS.difficulty, 'normal'),
       laps: int(m.laps, 1, 9, TUNING.laps),
       entrants,
       you,
+      spectate: m.spectate === true, // joined mid-race: watch, don't drive
     };
   },
   snap: validateSnapshot,
@@ -248,6 +264,11 @@ const HOST = {
     const e = int(m.e, 0, EMOTES.length - 1);
     const from = int(m.from, 0, 1e6);
     return e == null || from == null ? null : { e, from };
+  },
+  votes: (m) => {
+    const n = int(m.n, 0, MAX_PLAYERS);
+    const need = int(m.need, 1, MAX_PLAYERS);
+    return n == null || need == null ? null : { n, need };
   },
   deny: (m) => ({ why: oneOf(m.why, ['full', 'version', 'kicked', 'closed', 'abuse'], 'closed') }),
 };
@@ -277,10 +298,10 @@ export function encodeSnapshot(race) {
     rt: r2(race.raceTime),
     r: race.racers.map((r) => [
       r2(r.x), r2(r.z), r2(r.heading), r2(r.speed), r2(r.energy), r.item || '', r.lapsDone, r2(r.progress),
-      r.rank, r.finished ? 1 : 0, r2(r.finishTime), effectsOut(r.effects), r.autopilot ? 1 : 0,
+      r.rank, r.finished ? 1 : 0, r2(r.finishTime), effectsOut(r.effects), r.autopilot ? 1 : 0, r2(r.skillCd),
     ]),
     pk: race.pickups.map((p) => (p.active ? '1' : '0')).join(''),
-    pj: race.projectiles.map((p) => [r2(p.x), r2(p.z)]),
+    pj: race.projectiles.slice(-96).map((p) => [r2(p.x), r2(p.z), SHOT_KINDS.indexOf(p.kind)]),
     pi: race.pies.map((p) => [r2(p.x), r2(p.z)]),
     d: d && {
       id: d.id, a: d.a, b: d.b, stage: d.stage, timer: r2(d.timer),

@@ -11,11 +11,15 @@ export const EMOTES = Object.freeze(['👋', '😂', '😮', '🐷', '💨', '�
 
 const fixed = (v, ids) => (ids.includes(v) ? v : RANDOM);
 
-export function createLobby({ quick = false, map = RANDOM, difficulty = 'normal' } = {}) {
+export function createLobby({ quick = false, map = RANDOM, length = 'medium', difficulty = 'normal' } = {}) {
   return {
     phase: 'lobby', // 'lobby' | 'race'
     quick,
-    settings: { map: fixed(map, CHOICE_IDS.map), difficulty: fixed(difficulty, CHOICE_IDS.difficulty) },
+    settings: {
+      map: fixed(map, CHOICE_IDS.map),
+      length: fixed(length, CHOICE_IDS.length),
+      difficulty: fixed(difficulty, CHOICE_IDS.difficulty),
+    },
     players: [],
     nextId: 0,
     nextOrder: 0,
@@ -66,8 +70,9 @@ export function updatePlayer(lobby, id, { name, pig, skates }) {
   if (pig !== undefined) p.pig = uniquePig(lobby, id, pig);
 }
 
-export function updateSettings(lobby, { map, difficulty }) {
+export function updateSettings(lobby, { map, length, difficulty }) {
   if (map !== undefined) lobby.settings.map = fixed(map, CHOICE_IDS.map);
+  if (length !== undefined) lobby.settings.length = fixed(length, CHOICE_IDS.length);
   if (difficulty !== undefined) lobby.settings.difficulty = fixed(difficulty, CHOICE_IDS.difficulty);
 }
 
@@ -96,6 +101,7 @@ export function resolveRace(lobby, rand = Math.random) {
   });
   return {
     map: resolveChoice(lobby.settings.map, CHOICE_IDS.map, rand),
+    length: resolveChoice(lobby.settings.length, CHOICE_IDS.length, rand),
     difficulty: resolveChoice(lobby.settings.difficulty, CHOICE_IDS.difficulty, rand),
     entrants,
   };

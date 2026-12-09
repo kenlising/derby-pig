@@ -4,7 +4,7 @@ import { TUNING } from '../config/tuning.js';
 import { emit } from '../core/events.js';
 import { feed } from '../racers/hunger.js';
 import { dist2 } from '../shared/math.js';
-import { openMysteryBox } from '../items/item-system.js';
+import { onFoodEaten, openMysteryBox } from '../items/item-system.js';
 import { pathPointAt } from './path.js';
 import { trackPointAt } from './track.js';
 
@@ -55,6 +55,7 @@ export function updatePickups(race, dt) {
       if (p.kind === 'food') {
         feed(r, FOODS[p.type].value);
         emit(race, 'eat', { racer: r.id, food: p.type, x: p.x, z: p.z });
+        onFoodEaten(race, r, p.type);
         p.timer = I.foodRespawn;
       } else {
         if (r.item) continue; // already holding something: pass through

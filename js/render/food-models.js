@@ -66,4 +66,10 @@ export function createBoxMaterial() {
 export const buildMysteryBox = (material) => mesh(geo.box(1.5, 1.5, 1.5), material);
 
 export const buildCornShot = () => buildFood('corn');
+export const buildKernel = () => mesh(geo.ball(0.28), mat(0xffd54f, { emissive: 0x664400, smooth: true }));
+/** Homing truffle: a dark lumpy ball with a little red target glow. */
+export const buildHomingShot = () => group(
+  mesh(geo.ball(0.6), mat(0x3b2a22, { smooth: true })),
+  mesh(geo.ball(0.22), mat(0xff3b3b, { emissive: 0xaa0000 }), 0, 0.45, 0),
+);
 export const buildPie = () => group(mesh(geo.disc(2.2), mat(0x5d3a1a), 0, 0.22, 0), mesh(geo.sphere(0.7), mat(0x7b4a24), 0, 0.3, 0));

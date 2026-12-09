@@ -20,7 +20,10 @@ const HOST_SILENCE_MS = 6000; // no word from the host this long = host is gone
 const MIN_DIST = TUNING.racer.radius * 2;
 const MOVING = new Set(['racing', 'finished']);
 
-/** hooks: onWelcome(playerId, lobby, gen), onLobby(lobby), onStart({ race, playerId, mapId }), onEmote(playerId, e), onDenied(why) */
+/**
+ * hooks: onWelcome(playerId, lobby, gen), onLobby(lobby), onStart({ race, playerId, mapId, spectate }),
+ * onEmote(playerId, e), onDenied(why), onVotes(n, need)
+ */
 export function createGuest({ transport, me, hooks, now = () => performance.now() }) {
   let strikes = 0;
   let playerId = null;
@@ -54,9 +57,10 @@ export function createGuest({ transport, me, hooks, now = () => performance.now(
       hooks.onLobby(lobby);
     },
     start(m) {
-      const race = createRace({ mapId: m.map, difficulty: m.difficulty, seed: m.seed, laps: m.laps, entrants: m.entrants });
-      game = { race, me: race.racers[m.you], snaps: [], inbox: [], sendTimer: 0, feed: 0, item: false };
-      hooks.onStart({ race, playerId: m.you, mapId: m.map });
+      const race = createRace({ mapId: m.map, length: m.length, difficulty: m.difficulty, seed: m.seed, laps: m.laps, entrants: m.entrants });
+      // Spectators follow someone else's pig: they never steer it or send controls.
+      game = { race, me: race.racers[m.you], spectate: m.spectate, snaps: [], inbox: [], sendTimer: 0, feed: 0, item: false, skill: false };
+      hooks.onStart({ race, playerId: m.you, mapId: m.map, spectate: m.spectate });
     },
     snap(m) {
       if (!game || m.racers.length !== game.race.racers.length) return;
@@ -67,7 +71,7 @@ export function createGuest({ transport, me, hooks, now = () => performance.now(
     ev(m) {
       if (!game) return;
       for (const e of m.list) {
-        if (e.type === 'duelResult' && (e.a === game.me.id || e.b === game.me.id)) {
+        if (!game.spectate && e.type === 'duelResult' && (e.a === game.me.id || e.b === game.me.id)) {
           const role = e.winner === game.me.id ? 'winner' : e.loser === game.me.id ? 'loser' : 'tie';
           game.me.speed *= duelSpeedKept(e.result, role);
         }
@@ -76,15 +80,16 @@ export function createGuest({ transport, me, hooks, now = () => performance.now(
       if (game.inbox.length > 256) game.inbox.splice(0, game.inbox.length - 256);
     },
     fix(m) {
-      if (!game) return;
+      if (!game || game.spectate) return;
       Object.assign(game.me, { x: m.x, z: m.z, speed: m.sp, vx: 0, vz: 0 });
     },
     ping: () => {},
+    votes: (m) => hooks.onVotes?.(m.n, m.need),
     emote: (m) => hooks.onEmote(m.from, m.e),
     deny: (m) => hooks.onDenied(m.why),
   };
 
-  const steering = () => MOVING.has(game.race.phase) && !game.me.finished && !game.me.autopilot;
+  const steering = () => !game.spectate && MOVING.has(game.race.phase) && !game.me.finished && !game.me.autopilot;
 
   /** Everything except other pigs' positions: phase, timers, items, laps, pickups... */
   function applyStatus(s) {
@@ -102,7 +107,7 @@ export function createGuest({ transport, me, hooks, now = () => performance.now(
       const { x, z, heading, speed, energy, ...status } = src;
       Object.assign(r, status);
       // While feeding, your own taps show right away; the host can only add to them.
-      r.energy = r === me && race.phase === 'feeding' ? Math.max(r.energy, energy) : energy;
+      r.energy = r === me && !game.spectate && race.phase === 'feeding' ? Math.max(r.energy, energy) : energy;
     });
     race.standings.sort((a, b) => a.rank - b.rank);
   }
@@ -148,6 +153,10 @@ export function createGuest({ transport, me, hooks, now = () => performance.now(
       if (!game) return;
       const { race, me } = game;
       race.time += dt;
+      if (game.spectate) {
+        interpolate();
+        return;
+      }
       if (race.phase === 'feeding' && input.feedPresses > 0) {
         const presses = Math.min(4, input.feedPresses);
         game.feed += presses;
@@ -155,6 +164,7 @@ export function createGuest({ transport, me, hooks, now = () => performance.now(
         emit(race, 'feed', { racer: me.id });
       }
       game.item ||= input.useItem;
+      game.skill ||= input.useSkill;
       if (steering()) {
         tickEffects(me, dt);
         me.lastS = stepRacerPhysics(race, me, input, dt);
@@ -171,9 +181,10 @@ export function createGuest({ transport, me, hooks, now = () => performance.now(
         i: game.item,
         d: race.duel ? input.duelChoice : null,
         dn: race.duel?.id ?? 0,
+        k: game.skill,
       });
       game.feed = 0;
-      game.item = false;
+      game.item = game.skill = false;
     },
     drainEvents() {
       if (!game) return [];
@@ -203,6 +214,7 @@ export function createGuest({ transport, me, hooks, now = () => performance.now(
     get racing() { return !!game; },
     pick: (changes) => send({ t: 'pick', ...changes }),
     emote: (e) => send({ t: 'emote', e }),
+    voteRematch: () => send({ t: 'vote' }),
     close: () => transport.close(),
   };
 }

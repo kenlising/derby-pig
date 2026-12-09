@@ -24,5 +24,8 @@ export default {
     { t: 0.39, lat: -0.35, r: 4.5, type: 'slime' },
     { t: 0.55, lat: 0.2, r: 3.5, type: 'roll' },
     { t: 0.85, lat: -0.25, r: 5, type: 'slime' },
+    { t: 0.47, lat: 0.45, r: 2.8, type: 'spring' },
   ],
+  // Obstacles that sweep across the road (see world/movers.js).
+  movers: [{ t: 0.3, period: 5, icon: '🎃' }, { t: 0.62, period: 4.4, icon: '🎃' }],
 };

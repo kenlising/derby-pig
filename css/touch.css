@@ -26,12 +26,14 @@
 }
 .touch-btn.active { background: var(--gold); }
 .touch-btn.action { width: clamp(76px, 20vmin, 112px); height: clamp(76px, 20vmin, 112px); background: rgba(255, 207, 63, 0.85); }
+.touch-btn.skill { width: clamp(56px, 14vmin, 80px); height: clamp(56px, 14vmin, 80px); align-self: center; background: rgba(140, 220, 255, 0.85); font-size: clamp(22px, 5.5vmin, 34px); font-weight: 900; }
+.touch-btn.skill.cooling { background: rgba(200, 200, 200, 0.7); }
 .touch-btn.brake, .touch-btn.gas { width: clamp(52px, 13vmin, 76px); height: clamp(52px, 13vmin, 76px); font-size: clamp(18px, 4vmin, 28px); }
 .touch-controls.auto-accel .gas { display: none; }
 
-/* On touch screens the ⭐ action button shows the held item, so the slot hides. */
+/* On touch screens the ⭐ and 🐽 buttons show the item and skill, so the slots hide. */
 @media (any-pointer: coarse) {
-  .hud-item { display: none; }
+  .hud-slots { display: none; }
 }
 
 /* Narrow (portrait phone) screens: slimmer meter, colour tells the zone. */

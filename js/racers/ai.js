@@ -1,10 +1,12 @@
 // Computer pig brain. Produces the same input a human would
-// ({throttle, steer, useItem}), so CPUs play by exactly the same rules.
+// ({throttle, steer, useItem, useSkill}), so CPUs play by exactly the same rules.
 import { TUNING } from '../config/tuning.js';
 import { clamp, headingOf, loopDelta, wrapAngle } from '../shared/math.js';
 import { isHelpfulHazard } from '../world/hazards.js';
 import { pathPointAt, projectOnPath } from '../world/path.js';
+import { EFFECTS } from '../config/items.js';
 import { effectModifiers } from './effects.js';
+import { skillOf } from './skills.js';
 
 const H = TUNING.hunger;
 const target = {};
@@ -43,7 +45,7 @@ export function cpuInput(race, r, dt) {
     }
   } else ai.stuckTime = 0;
 
-  return { throttle, steer, useItem: wantsToUseItem(race, r, err, dt) };
+  return { throttle, steer, useItem: wantsToUseItem(race, r, err, dt), useSkill: wantsSkill(race, r, err, dt) };
 }
 
 /** Where to drive: along a secret passage, or the main road in a chosen lane. */
@@ -112,6 +114,32 @@ function rubberBand(race, r) {
   return 1 + clamp((lead - r.progress) / 250, -1, 1) * race.diff.rubberBand;
 }
 
+/** Distance to the nearest other pig (optionally only ones ahead on the track). */
+function nearestPig(race, r, aheadOnly = false) {
+  let best = Infinity;
+  for (const o of race.racers) {
+    if (o === r || (aheadOnly && o.progress <= r.progress)) continue;
+    best = Math.min(best, Math.hypot(o.x - r.x, o.z - r.z));
+  }
+  return best;
+}
+
+const hasNegative = (r) => Object.keys(r.effects).some((id) => EFFECTS[id].negative);
+
+/** Skills: each pig uses its own at a sensible moment (clever CPUs react faster). */
+function wantsSkill(race, r, steerErr, dt) {
+  if (r.skillCd > 0 || race.phase !== 'racing') return false;
+  if (!race.rng.chance(race.diff.itemSmart * dt * 3)) return false;
+  switch (skillOf(r).id) {
+    case 'pep': return hasNegative(r) || Math.abs(steerErr) < 0.1;
+    case 'slam': return nearestPig(race, r, true) < 10;
+    case 'hop': return nearestPig(race, r) < 6 || race.projectiles.some((p) => p.owner !== r.id && Math.hypot(p.x - r.x, p.z - r.z) < 14);
+    case 'gobble': return r.energy < H.perfectMin - 12 || r.energy > H.perfectMax + 12;
+    case 'lucky': return !r.item;
+    default: return Math.abs(steerErr) < 0.15; // jet
+  }
+}
+
 function wantsToUseItem(race, r, steerErr, dt) {
   if (!r.item) return false;
   r.ai.itemTimer -= dt;
@@ -123,7 +151,11 @@ function wantsToUseItem(race, r, steerErr, dt) {
   switch (r.item) {
     case 'snack': return r.energy < H.weakBelow + 10;
     case 'mud': return near(-25, -3);
-    case 'corn': return near(5, 60);
+    case 'corn': case 'gatling': return near(5, 60);
+    case 'homing': return near(8, 150);
+    case 'megafart': return near(-25, -2) || Math.abs(steerErr) < 0.1;
+    case 'thunder': return nearestPig(race, r) < 18;
+    case 'ghost': return hasNegative(r) || nearestPig(race, r) < 8;
     case 'stink': return r.rank > 1;
     case 'turbo': return Math.abs(steerErr) < 0.15;
     default: return true; // shield

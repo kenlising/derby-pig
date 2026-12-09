@@ -20,15 +20,15 @@ const FIX_EVERY = 0.5;
 const EMOTE_EVERY = 1;
 
 /**
- * me: { name, pig, skates }; settings: { map, difficulty }.
- * hooks: onLobby(lobby), onStart({ race, playerId, mapId }), onEmote(playerId, e), onNotice(text)
+ * me: { name, pig, skates }; settings: { map, length, difficulty }.
+ * hooks: onLobby(lobby), onStart({ race, playerId, mapId }), onEmote(playerId, e), onNotice(text), onVotes(n, need)
  */
 export function createHost({ transport, me, settings, quick = false, gen = 0, hooks, now = () => performance.now(), rand = Math.random }) {
   const lobby = createLobby({ quick, ...settings });
   const myId = addPlayer(lobby, { ...me, host: true }).id;
   const guests = new Map(); // peerId → { playerId, limit, strikes, quiet, lastEmote }
   const byPlayer = new Map(); // playerId → peerId
-  let game = null; // { race, racerOf: Map(playerId → racerId), pending, snapTimer, fixTimers }
+  let game = null; // { race, racerOf: Map(playerId → racerId), pending, snapTimer, fixTimers, votes }
   let pingTimer = 0;
 
   const send = (peerId, msg) => transport.send(peerId, JSON.stringify(msg));
@@ -63,6 +63,7 @@ export function createHost({ transport, me, settings, quick = false, gen = 0, ho
     }
     hooks.onNotice(`${name || 'A player'} left`);
     shareLobby();
+    if (game) countVotes();
   }
 
   // ---------- Incoming ----------
@@ -97,6 +98,7 @@ export function createHost({ transport, me, settings, quick = false, gen = 0, ho
     send(peerId, { t: 'welcome', you: player.id, lobby: publicLobby(lobby), gen });
     hooks.onNotice(`${player.name} joined`);
     shareLobby();
+    if (game) send(peerId, { ...game.setup, you: spectateTarget(), spectate: true }); // watch until the next race
   }
 
   const HANDLERS = {
@@ -105,6 +107,7 @@ export function createHost({ transport, me, settings, quick = false, gen = 0, ho
       updatePlayer(lobby, g.playerId, msg);
       shareLobby();
     },
+    vote(g) { vote(g.playerId); },
     emote(g, msg) {
       const t = now() / 1000;
       if (t - g.lastEmote < EMOTE_EVERY) return;
@@ -119,6 +122,7 @@ export function createHost({ transport, me, settings, quick = false, gen = 0, ho
       if (racer.human && !racer.autopilot) setRemoteReport(racer, msg);
       p.feed = Math.min(60, p.feed + msg.f);
       p.item ||= msg.i;
+      p.skill ||= msg.k;
       if (msg.d && game.race.duel?.id === msg.dn) p.duel = msg.d;
     },
   };
@@ -151,21 +155,50 @@ export function createHost({ transport, me, settings, quick = false, gen = 0, ho
     const pick = resolveRace(lobby, rand);
     const seed = Math.floor(rand() * 2 ** 32);
     const entrants = pick.entrants.map(({ pigId, skatesId, name }) => ({ pigId, skatesId, name }));
-    const race = createRace({ mapId: pick.map, difficulty: pick.difficulty, seed, entrants });
+    const race = createRace({ mapId: pick.map, length: pick.length, difficulty: pick.difficulty, seed, entrants });
     const racerOf = new Map(pick.entrants.map((e, i) => [e.playerId, i]));
     game = {
       race, racerOf,
-      pending: race.racers.map(() => ({ feed: 0, item: false, duel: null })),
+      pending: race.racers.map(() => ({ feed: 0, item: false, skill: false, duel: null })),
       snapTimer: 0,
       fixTimers: race.racers.map(() => 0),
+      votes: new Set(),
+      setup: { t: 'start', seed, map: pick.map, length: pick.length, difficulty: pick.difficulty, laps: race.laps, entrants },
     };
     lobby.phase = 'race';
     lobby.countdown = null;
-    const setup = { t: 'start', seed, map: pick.map, difficulty: pick.difficulty, laps: race.laps, entrants };
-    for (const [playerId, peerId] of byPlayer) send(peerId, { ...setup, you: racerOf.get(playerId) });
+    for (const [playerId, peerId] of byPlayer) send(peerId, { ...game.setup, you: racerOf.get(playerId) });
     shareLobby();
     hooks.onStart({ race, playerId: racerOf.get(myId), mapId: pick.map });
     return true;
+  }
+
+  /** Late joiners watch the first person still racing (or the leader). */
+  function spectateTarget() {
+    const { race } = game;
+    return (race.racers.find((r) => r.human && !r.finished && !r.autopilot) || race.standings[0]).id;
+  }
+
+  // ---------- Rematch ----------
+
+  /** Racers still in the room: everyone must agree to a rematch. */
+  const voters = () => [...game.racerOf.keys()].filter((id) => id === myId || byPlayer.has(id));
+
+  function vote(playerId) {
+    if (!game?.race.results || !game.racerOf.has(playerId)) return;
+    game.votes.add(playerId);
+    countVotes();
+  }
+
+  function countVotes() {
+    const all = voters();
+    const n = all.filter((id) => game.votes.has(id)).length;
+    broadcast({ t: 'votes', n, need: all.length });
+    hooks.onVotes?.(n, all.length);
+    if (n >= all.length && game.race.results) {
+      backToLobby();
+      startRace();
+    }
   }
 
   function backToLobby() {
@@ -188,8 +221,9 @@ export function createHost({ transport, me, settings, quick = false, gen = 0, ho
         const p = pending[id];
         const feedPresses = Math.min(4, p.feed);
         p.feed -= feedPresses;
-        inputs[id] = { throttle: 0, steer: 0, feedPresses, useItem: p.item && race.phase === 'racing', duelChoice: p.duel };
-        if (race.phase === 'racing') p.item = false;
+        const racing = race.phase === 'racing';
+        inputs[id] = { throttle: 0, steer: 0, feedPresses, useItem: p.item && racing, useSkill: p.skill && racing, duelChoice: p.duel };
+        if (racing) p.item = p.skill = false;
         if (!race.duel) p.duel = null;
       }
       stepRace(race, inputs, dt);
@@ -241,6 +275,7 @@ export function createHost({ transport, me, settings, quick = false, gen = 0, ho
       shareLobby();
     },
     emote(e) { relayEmote(myId, e); },
+    voteRematch: () => vote(myId),
     kick(playerId) {
       const peerId = byPlayer.get(playerId);
       if (peerId && playerId !== myId) dropGuest(peerId, 'kicked');

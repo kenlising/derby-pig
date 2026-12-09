@@ -10,6 +10,7 @@ import { getMap } from '../maps/index.js';
 import { cpuFeedTarget } from '../racers/ai.js';
 import { createRacer } from '../racers/racer.js';
 import { createHazards } from '../world/hazards.js';
+import { createMovers } from '../world/movers.js';
 import { createPickups } from '../world/pickups.js';
 import { buildTrack, trackPointAt } from '../world/track.js';
 import { stepRacing } from './racing-phase.js';
@@ -20,8 +21,8 @@ import { stepCountdown, stepFeeding } from './start-phase.js';
  * entrants: the humans, e.g. [{ pigId: 'rosie', skatesId: 'quad', name: 'You' }].
  * Computer pigs fill the remaining spots.
  */
-export function createRace({ mapId, difficulty = 'normal', seed = 1, entrants = [], laps = TUNING.laps }) {
-  const map = getMap(mapId);
+export function createRace({ mapId, length = 'medium', difficulty = 'normal', seed = 1, entrants = [], laps = TUNING.laps }) {
+  const map = getMap(mapId, length);
   const track = buildTrack(map);
   const rng = createRng(seed);
 
@@ -42,6 +43,7 @@ export function createRace({ mapId, difficulty = 'normal', seed = 1, entrants = 
     standings: [...racers],
     pickups: createPickups(map, track),
     hazards: createHazards(map, track),
+    movers: createMovers(map, track),
     projectiles: [],
     pies: [],
     phase: 'feeding',

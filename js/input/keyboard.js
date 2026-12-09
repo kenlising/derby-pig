@@ -1,4 +1,4 @@
-// Keyboard: arrows/WASD to skate, Space to feed or use an item,
+// Keyboard: arrows/WASD to skate, Space to feed or use an item, E/Q for your pig's skill,
 // 1/2/3 to pick a duel move, Esc or P to pause.
 const HOLD = {
   ArrowUp: 'up', KeyW: 'up',
@@ -8,6 +8,7 @@ const HOLD = {
 };
 const DUEL = { Digit1: 'feint', Digit2: 'block', Digit3: 'rush', Numpad1: 'feint', Numpad2: 'block', Numpad3: 'rush' };
 const ACTION = new Set(['Space', 'Enter', 'ShiftLeft', 'ShiftRight']);
+const SKILL = new Set(['KeyE', 'KeyQ']);
 const PAUSE = new Set(['Escape', 'KeyP']);
 
 export function bindKeyboard(controller, { onPause }) {
@@ -19,6 +20,8 @@ export function bindKeyboard(controller, { onPause }) {
     } else if (ACTION.has(e.code)) {
       if (!e.repeat) controller.press(); // holding the key doesn't count as mashing
       e.preventDefault();
+    } else if (SKILL.has(e.code)) {
+      if (!e.repeat) controller.pressSkill();
     } else if (DUEL[e.code]) {
       controller.chooseDuel(DUEL[e.code]);
     } else if (PAUSE.has(e.code) && !e.repeat) {

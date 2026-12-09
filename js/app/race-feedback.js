@@ -2,6 +2,7 @@
 import { play } from '../audio/sfx.js';
 import { FOODS } from '../config/food.js';
 import { DEBUFFS, POWERUPS } from '../config/items.js';
+import { skillOf } from '../racers/skills.js';
 
 const FART_POWER = { perfect: 1.4, good: 1, poor: 0.6 };
 const FART_TEXT = { perfect: '💨 MEGA FART!', good: '💨 FAAART!', poor: '💨 pfft...' };
@@ -31,8 +32,27 @@ export function createRaceFeedback(race, playerId, { toasts, hud, onSecret }) {
       toasts.show(`${DEBUFFS[e.debuff].icon} ${DEBUFFS[e.debuff].name}`, 'bad');
     },
     blocked: (e) => mine(e) && toasts.show('🫧 Shield blocked it!', 'good'),
-    useItem: (e) => mine(e) && play('whoosh'),
+    useItem: (e) => {
+      if (!mine(e)) return;
+      play(e.item === 'thunder' ? 'zap' : 'whoosh');
+      if (e.item === 'thunder') toasts.show('⚡ THUNDER OINK!', 'big');
+    },
+    skill: (e) => {
+      if (!mine(e)) return;
+      const skill = skillOf(race.racers[e.racer]);
+      play('skill');
+      toasts.show(`${skill.icon} ${skill.name.toUpperCase()}!`, 'good');
+    },
+    kernel: (e) => mine(e) && play('pew'),
+    blast: (e) => !mine(e) && play('fart', { power: 0.5 }),
     pad: (e) => mine(e) && play('whoosh'),
+    spring: (e) => mine(e) && play('boing'),
+    bonk: (e) => {
+      if (!mine(e)) return;
+      play('bonk');
+      const say = { hit: ['💫 BONK! Watch the road!', 'bad'], blocked: ['🫧 Your shield took the bump!', 'good'], smash: ['💥 SMASHED right through!', 'good'] };
+      toasts.show(...say[e.result]);
+    },
     roll: (e) => {
       if (!mine(e)) return;
       play('whoosh');
@@ -41,7 +61,7 @@ export function createRaceFeedback(race, playerId, { toasts, hud, onSecret }) {
     cornHit: (e) => {
       if (mine(e)) {
         play('hit');
-        toasts.show('🌽 Corn to the face!', 'bad');
+        toasts.show(e.shot === 'homing' ? '🎯 The truffle found you!' : e.shot === 'kernel' ? '🌽 Peppered!' : '🌽 Corn to the face!', 'bad');
       } else if (e.by === playerId) toasts.show('🎯 Direct hit!', 'good');
     },
     splat: (e) => mine(e) && toasts.show('🥧 Splat!', 'bad'),

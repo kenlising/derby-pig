@@ -3,7 +3,8 @@
 //   Feint beats Block  → DODGED!  the winner slips past with a boost
 //   Block beats Rush   → BLOCKED! the rusher bounces off, stunned
 //   Same choice        → BONK!    both slow down (Truffle wins ties)
-//   Rolling pig (roll pad) vs a pig that is not → STEAMROLLED! (automatic)
+//   Rolling or charging pig vs a pig that is not → STEAMROLLED! (automatic)
+import { isSteamroller } from '../config/items.js';
 import { TUNING } from '../config/tuning.js';
 import { emit } from '../core/events.js';
 import { addEffect, forceEffect } from '../racers/effects.js';
@@ -24,8 +25,8 @@ export function duelWinner(choiceA, choiceB) {
   return BEATS[choiceA] === choiceB ? 'a' : 'b';
 }
 
-/** A rolling pig (from a roll pad) automatically beats a pig that isn't rolling. */
-export const isAutoDuel = (a, b) => !!a.effects.rolling !== !!b.effects.rolling;
+/** A rolling (roll pad) or charging (Body Slam) pig automatically beats one that isn't. */
+export const isAutoDuel = (a, b) => isSteamroller(a) !== isSteamroller(b);
 
 /**
  * Speed kept after a duel, by result. Shared with online players, whose
@@ -48,7 +49,7 @@ export function resolveDuel(race, a, b, choiceA, choiceB) {
   const shieldA = !!a.effects.shield;
   const shieldB = !!b.effects.shield;
   if (isAutoDuel(a, b)) {
-    [winner, loser] = a.effects.rolling ? [a, b] : [b, a];
+    [winner, loser] = isSteamroller(a) ? [a, b] : [b, a];
     type = 'steamroll';
   } else if (shieldA !== shieldB) {
     [winner, loser] = shieldA ? [a, b] : [b, a];

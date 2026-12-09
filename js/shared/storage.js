@@ -2,6 +2,7 @@
 // Nothing personal is stored, and nothing leaves the device.
 // Loaded data is checked against allow-lists, so a tampered save can't break the game.
 import { cleanName } from './names.js';
+import { LENGTH_IDS, bestKey } from '../maps/lengths.js';
 import { CHOICE_IDS, RANDOM } from './random-choice.js';
 
 const KEY = 'derbypig.v1';
@@ -10,6 +11,7 @@ const DEFAULTS = Object.freeze({
   pig: 'rosie',
   skates: 'quad',
   map: 'barnyard',
+  length: 'medium',
   difficulty: 'normal',
   muted: false,
   autoAccel: null, // null = decide by device (on for touch screens)
@@ -28,8 +30,10 @@ function sanitize(raw) {
   const best = {};
   const secrets = {};
   for (const id of mapIds) {
-    const t = d.best?.[id];
-    if (typeof t === 'number' && t > 0 && t < 3600) best[id] = t;
+    for (const key of LENGTH_IDS.map((len) => bestKey(id, len))) {
+      const t = d.best?.[key];
+      if (typeof t === 'number' && t > 0 && t < 3600) best[key] = t;
+    }
     const s = d.secrets?.[id];
     if (Array.isArray(s)) secrets[id] = s.filter((n) => Number.isInteger(n) && n >= 0 && n < 10).slice(0, 10);
   }
@@ -37,6 +41,7 @@ function sanitize(raw) {
     pig: oneOf(d.pig, CHOICE_IDS.pig, DEFAULTS.pig),
     skates: oneOf(d.skates, CHOICE_IDS.skates, DEFAULTS.skates),
     map: oneOf(d.map, mapIds, DEFAULTS.map),
+    length: oneOf(d.length, LENGTH_IDS, DEFAULTS.length),
     difficulty: oneOf(d.difficulty, CHOICE_IDS.difficulty, DEFAULTS.difficulty),
     muted: d.muted === true,
     autoAccel: typeof d.autoAccel === 'boolean' ? d.autoAccel : null,

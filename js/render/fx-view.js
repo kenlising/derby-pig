@@ -10,6 +10,8 @@ const STYLES = {
   sparkle: { color: 0xffffff, size: 0.4, grow: 0.5, life: 0.7, rise: 3, spread: 6 },
   splat: { color: 0x6b4423, size: 0.6, grow: 0.5, life: 0.8, rise: 2, spread: 5 },
   dust: { color: 0xe0d6c0, size: 0.5, grow: 1.2, life: 0.5, rise: 0.5, spread: 1 },
+  confetti: { colors: [0xff5c8a, 0xffd54f, 0x4fc3f7, 0x81c784, 0xba68c8], size: 0.25, grow: 0, life: 1.6, rise: 7, spread: 9 },
+  zap: { color: 0xfff59d, size: 0.45, grow: 0.3, life: 0.45, rise: 1, spread: 40 },
 };
 
 export function createFxView() {
@@ -34,7 +36,7 @@ export function createFxView() {
       p.vx = (Math.random() - 0.5) * st.spread;
       p.vz = (Math.random() - 0.5) * st.spread;
       p.vy = st.rise * (0.5 + Math.random());
-      p.mesh.material.color.setHex(st.color);
+      p.mesh.material.color.setHex(st.colors ? st.colors[k % st.colors.length] : st.color);
       p.mesh.position.set(x, y, z);
       p.mesh.visible = true;
     }

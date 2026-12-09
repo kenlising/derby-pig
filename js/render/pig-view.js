@@ -1,67 +1,171 @@
-// A cartoon pig on skates, plus its animation: skating stride, leaning,
-// spinning out, getting chubby when over-fed, and curling into a ball on roll pads.
+// A cute cartoon pig on skates, plus its animation: skating stride, leaning,
+// blinking, spinning out, curling into a ball on roll pads, hopping, ghosting,
+// charging and celebrating. Its tummy grows when it eats and shrinks back
+// when it loses energy or lets rip a big fart.
 import { getPig } from '../config/pigs.js';
-import { hungerZone } from '../racers/hunger.js';
-import { geo, group, mat, mesh } from '../shared/three-kit.js';
+import { TUNING } from '../config/tuning.js';
+import { shade } from '../shared/color.js';
+import { geo, group, mat, mesh, scaled } from '../shared/three-kit.js';
 import { buildSkate } from './skates-view.js';
 
-const DARK = 0x1d1d1d;
+const DARK = 0x2a1a22;
 const WHITE = 0xffffff;
+const BLUSH = 0xff7aa2;
 const BALL_RADIUS = 1.35;
+const HOP_TIME = 0.8;
+const HOP_HEIGHT = 2.4;
+const HEAD_Z = 0.85;
+const HEAD_Y = 2.35;
+const HEAD_SIZE = 1.14; // big chibi head
+
+// Tummy size: grows with energy gained, shrinks with energy lost; big farts reset it.
+const FAT_PER_ENERGY = 0.012;
+const FAT_MAX = 0.6;
+const WEAK_SIZE = 0.8; // a hungry pig looks skinny
 
 export function buildPig(racer) {
   const pig = getPig(racer.pigId);
   const skin = mat(pig.color, { smooth: true });
   const snoutMat = mat(pig.snout, { smooth: true });
+  const bellyMat = mat(shade(pig.color, 0.45), { smooth: true });
 
-  const body = mesh(geo.ball(1), skin, 0, 1.45, 0);
-  body.scale.set(0.95, 0.85, 1.2);
-  if (pig.spots) addSpots(body, mat(pig.spots, { smooth: true }));
+  // Round tummy with a paler belly patch. `tummy` is what grows and shrinks.
+  const torso = scaled(mesh(geo.ball(1), skin), 1, 0.92, 1.05);
+  const belly = scaled(mesh(geo.ball(0.8), bellyMat, 0, -0.15, 0.35), 0.95, 0.85, 0.75);
+  if (pig.spots) addSpots(torso, mat(pig.spots, { smooth: true }));
+  const tummy = group(torso, belly);
+  tummy.position.y = 1.3;
 
-  const head = buildHead(skin, snoutMat);
-  head.position.set(0, 1.95, 1.0);
+  const head = buildHead(skin, snoutMat, mat(shade(pig.snout, 0.35), { smooth: true }));
+  head.add(buildAccessory(racer.pigId), buildTuft(skin));
+  head.scale.setScalar(HEAD_SIZE);
+  head.position.set(0, HEAD_Y, HEAD_Z);
 
-  const tail = mesh(geo.smoothTorus(0.17, 0.055, Math.PI * 1.7), snoutMat, 0, 1.75, -1.15);
-  tail.rotation.y = Math.PI / 2;
+  const tail = buildTail(snoutMat);
+  tail.position.set(0, 1.55, -1.05);
 
-  const legs = [[0.45, 0.5], [-0.45, 0.5], [0.45, -0.5], [-0.45, -0.5]].map(([x, z]) => {
-    const leg = group(mesh(geo.capsule(0.17, 0.5), skin, 0, -0.42, 0), skateAt(racer.skatesId));
+  const legs = [[0.5, 0.45], [-0.5, 0.45], [0.5, -0.45], [-0.5, -0.45]].map(([x, z]) => {
+    const leg = group(mesh(geo.capsule(0.22, 0.3), skin, 0, -0.42, 0), skateAt(racer.skatesId));
     leg.position.set(x, 1.0, z);
+    leg.userData.x = x;
     return leg;
   });
 
-  const model = group(body, head, tail, ...legs);
+  const model = group(tummy, head, tail, ...legs);
   const ball = buildBall(skin, snoutMat);
   ball.visible = false;
 
-  const shield = mesh(geo.ball(2.1), mat(0x9be7ff, { opacity: 0.3, smooth: true }), 0, 1.5, 0);
+  const shield = mesh(geo.ball(2.2), mat(0x9be7ff, { opacity: 0.3, smooth: true }), 0, 1.6, 0);
   shield.visible = false;
+  const ghost = mesh(geo.ball(2.3), mat(WHITE, { opacity: 0.35, smooth: true }), 0, 1.6, 0);
+  ghost.visible = false;
   const shadow = mesh(geo.disc(1.4), mat(0x000000, { opacity: 0.25 }), 0, 0.22, 0);
 
-  const root = group(model, ball, shield, shadow);
-  return { root, model, ball, body, head, legs, shield, flames: findFlames(legs), stride: Math.random() * 6 };
+  const lift = group(model, ball, shield, ghost); // everything that leaves the ground when hopping
+  const root = group(lift, shadow);
+  return {
+    root, lift, model, ball, tummy, head, tail, legs, shield, ghost, shadow,
+    eyes: head.getObjectByName('eyes'),
+    flames: findFlames(legs),
+    stride: Math.random() * 6, cheer: 0, twirl: 0,
+    fat: 0, size: 1, headForward: 0, gulp: 0, squash: 0, lastEnergy: null, blink: 2 + Math.random() * 3,
+  };
 }
 
-function buildHead(skin, snoutMat) {
-  const snout = mesh(geo.roundCyl(0.3, 0.33, 0.26), snoutMat, 0, -0.05, 0.66);
+/** Big round head: shiny eyes, blush, button snout and a little smile. */
+function buildHead(skin, snoutMat, innerEarMat) {
+  const snout = mesh(geo.roundCyl(0.36, 0.4, 0.3), snoutMat, 0, -0.18, 0.78);
   snout.rotation.x = Math.PI / 2;
-  const cheeks = [1, -1].map((s) => {
-    const c = mesh(geo.ball(0.3), skin, s * 0.35, -0.2, 0.35);
-    c.scale.set(1, 0.8, 0.9);
-    return c;
+  const nostrils = [1, -1].map((s) => scaled(mesh(geo.ball(0.07), mat(DARK, { smooth: true }), s * 0.13, -0.18, 0.94), 0.8, 1.3, 0.5));
+
+  const eye = (s) => group(
+    scaled(mesh(geo.ball(0.23), mat(WHITE, { smooth: true })), 1, 1.2, 0.58),
+    scaled(mesh(geo.ball(0.165), mat(DARK, { smooth: true }), 0, -0.01, 0.075), 1, 1.2, 0.58),
+    mesh(geo.ball(0.06), mat(WHITE, { emissive: 0x888888, smooth: true }), s * 0.06, 0.08, 0.17), // sparkles
+    mesh(geo.ball(0.03), mat(WHITE, { emissive: 0x888888, smooth: true }), -s * 0.05, -0.08, 0.17),
+  ).translateX(s * 0.33).translateY(0.16).translateZ(0.65);
+  const eyes = group(eye(1), eye(-1));
+  eyes.name = 'eyes';
+
+  const blush = [1, -1].map((s) => {
+    const b = scaled(mesh(geo.ball(0.17), mat(BLUSH, { opacity: 0.75, smooth: true }), s * 0.56, -0.12, 0.55), 1, 0.6, 0.35);
+    b.lookAt(s * 3, -0.4, 3);
+    return b;
   });
+
+  const smile = mesh(geo.smoothTorus(0.12, 0.03, Math.PI), mat(DARK, { smooth: true }), 0, -0.46, 0.73);
+  smile.rotation.z = Math.PI; // curve down = smile
+
   return group(
-    mesh(geo.ball(0.68), skin),
-    ...cheeks,
-    snout,
-    mesh(geo.ball(0.06), mat(DARK), 0.1, -0.03, 0.8),
-    mesh(geo.ball(0.06), mat(DARK), -0.1, -0.03, 0.8),
-    mesh(geo.ball(0.13), mat(WHITE, { smooth: true }), 0.25, 0.22, 0.52),
-    mesh(geo.ball(0.13), mat(WHITE, { smooth: true }), -0.25, 0.22, 0.52),
-    mesh(geo.ball(0.07), mat(DARK, { smooth: true }), 0.27, 0.24, 0.62),
-    mesh(geo.ball(0.07), mat(DARK, { smooth: true }), -0.27, 0.24, 0.62),
-    ear(skin, 1), ear(skin, -1),
+    scaled(mesh(geo.ball(0.85), skin), 1.05, 0.95, 1),
+    snout, ...nostrils, eyes, ...blush, smile,
+    floppyEar(skin, innerEarMat, 1), floppyEar(skin, innerEarMat, -1),
   );
+}
+
+/** A little tuft of hair on top. */
+function buildTuft(skin) {
+  const tuft = group(...[-1, 0, 1].map((i) => scaled(mesh(geo.ball(0.13), skin, i * 0.12, 0, Math.abs(i) * -0.05), 0.8, 1.4, 0.8).rotateZ(-i * 0.5)));
+  tuft.position.set(0, 0.82, 0.12);
+  return tuft;
+}
+
+const ball = (r, color, x, y, z) => mesh(geo.ball(r), mat(color, { smooth: true }), x, y, z);
+
+/** Each pig wears something of its own, so you can tell them apart from behind. */
+const ACCESSORIES = {
+  rosie: () => group( // a big pink bow
+    scaled(ball(0.26, 0xff4f9a, -0.22, 0, 0), 1, 0.7, 0.4).rotateZ(0.4),
+    scaled(ball(0.26, 0xff4f9a, 0.22, 0, 0), 1, 0.7, 0.4).rotateZ(-0.4),
+    ball(0.11, 0xd6246e, 0, 0, 0.04),
+  ).translateX(0.42).translateY(0.72).rotateZ(-0.5),
+  truffle: () => group( // a yellow hard hat
+    scaled(ball(0.62, 0xffc400, 0, 0, 0), 1, 0.55, 1),
+    scaled(mesh(geo.roundCyl(0.75, 0.75, 0.05), mat(0xffc400, { smooth: true }), 0, -0.05, 0.12), 1, 1, 1),
+    scaled(ball(0.14, 0xffe680, 0, 0.18, 0.55), 1.2, 0.6, 0.4),
+  ).translateY(0.7),
+  dottie: () => group( // a daisy
+    ...[0, 1, 2, 3, 4].map((i) => scaled(ball(0.12, WHITE, Math.cos(i * 1.257) * 0.16, Math.sin(i * 1.257) * 0.16, 0), 1, 1, 0.4)),
+    ball(0.09, 0xffd23f, 0, 0, 0.04),
+  ).translateX(-0.45).translateY(0.7).rotateY(-0.4),
+  goldie: () => group( // a little crown
+    mesh(geo.roundCyl(0.32, 0.32, 0.22), mat(0xffd700, { emissive: 0x332200, smooth: true }), 0, 0, 0),
+    ...[0, 1, 2, 3, 4].map((i) => mesh(geo.smoothCone(0.08, 0.22), mat(0xffd700, { emissive: 0x332200, smooth: true }), Math.cos(i * 1.257) * 0.27, 0.2, Math.sin(i * 1.257) * 0.27)),
+    ball(0.06, 0xff3b6b, 0, 0.02, 0.32),
+  ).translateY(0.86).rotateX(-0.15),
+  bluebell: () => group( // a cosy beanie with a pom-pom
+    scaled(ball(0.64, 0x3a5fcf, 0, 0, 0), 1, 0.6, 1),
+    mesh(geo.roundCyl(0.66, 0.66, 0.14), mat(WHITE, { smooth: true }), 0, -0.06, 0),
+    ball(0.17, WHITE, 0, 0.4, 0),
+  ).translateY(0.62).rotateX(-0.12),
+  mossy: () => group( // a leaf sprout
+    mesh(geo.roundCyl(0.03, 0.04, 0.35), mat(0x3f8f2f, { smooth: true }), 0, 0.15, 0),
+    scaled(ball(0.16, 0x5fcf4a, 0.14, 0.32, 0), 1.4, 0.4, 0.8).rotateZ(0.4),
+    scaled(ball(0.16, 0x5fcf4a, -0.14, 0.3, 0), 1.4, 0.4, 0.8).rotateZ(-0.4),
+  ).translateY(0.78),
+};
+
+function buildAccessory(pigId) {
+  return ACCESSORIES[pigId]?.() ?? group();
+}
+
+/** Soft, floppy ear with a pink inside, tipped forward. */
+function floppyEar(skin, innerMat, side) {
+  const outer = scaled(mesh(geo.ball(0.3), skin), 0.85, 1.15, 0.35);
+  const inner = scaled(mesh(geo.ball(0.22), innerMat, 0, -0.03, 0.07), 0.7, 0.95, 0.25);
+  const ear = group(outer, inner);
+  ear.position.set(side * 0.52, 0.66, 0.05);
+  ear.rotation.set(0.5, side * 0.2, -side * 0.55);
+  return ear;
+}
+
+/** A springy curly tail. */
+function buildTail(material) {
+  const curl = mesh(geo.smoothTorus(0.2, 0.07, Math.PI * 1.8), material);
+  const curl2 = mesh(geo.smoothTorus(0.12, 0.06, Math.PI * 1.6), material, 0.06, 0.16, -0.1);
+  const tail = group(curl, curl2);
+  tail.rotation.y = Math.PI / 2;
+  return tail;
 }
 
 function addSpots(body, spotMat) {
@@ -73,24 +177,16 @@ function addSpots(body, spotMat) {
   }
 }
 
-function ear(material, side) {
-  const e = mesh(geo.smoothCone(0.22, 0.42), material, side * 0.38, 0.58, -0.05);
-  e.rotation.z = -side * 0.5;
-  e.rotation.x = -0.2;
-  e.scale.z = 0.55;
-  return e;
-}
-
-/** Curled-up pig for roll pads: a ball with a snout, ears and tail. */
+/** Curled-up pig for roll pads: a ball with a snout, ears, blush and tail. */
 function buildBall(skin, snoutMat) {
   const snout = mesh(geo.roundCyl(0.32, 0.36, 0.2), snoutMat, 0, 0, BALL_RADIUS);
   snout.rotation.x = Math.PI / 2;
   const spin = group(
     mesh(geo.ball(BALL_RADIUS), skin),
     snout,
-    ear(skin, 1).translateY(BALL_RADIUS * 0.75),
-    ear(skin, -1).translateY(BALL_RADIUS * 0.75),
-    mesh(geo.smoothTorus(0.17, 0.055, Math.PI * 1.7), snoutMat, 0, 0, -BALL_RADIUS),
+    floppyEar(skin, snoutMat, 1).translateY(BALL_RADIUS * 0.45),
+    floppyEar(skin, snoutMat, -1).translateY(BALL_RADIUS * 0.45),
+    buildTail(snoutMat).translateZ(-BALL_RADIUS),
   );
   spin.name = 'spin';
   const ball = group(spin);
@@ -109,11 +205,46 @@ const findFlames = (legs) => legs.flatMap((l) => {
   return f ? [f] : [];
 });
 
-const BODY_WIDTH = { weak: 0.85, good: 0.95, heavy: 1.18 };
+/** A short happy hop, e.g. after winning a duel. */
+export const cheer = (view, seconds = 0.9) => { view.cheer = Math.max(view.cheer, seconds); };
+
+/** A big fart empties the tummy: back to regular size with a squishy wobble. */
+export function deflate(view, amount = 1) {
+  view.fat *= 1 - amount;
+  view.squash = 0.5;
+}
+
+/** Tummy size follows energy changes (eating, snacks, hunger) and farts. */
+function updateTummy(view, racer, dt) {
+  const delta = view.lastEnergy == null ? 0 : racer.energy - view.lastEnergy;
+  view.lastEnergy = racer.energy;
+  view.fat = Math.min(FAT_MAX, Math.max(0, view.fat + delta * FAT_PER_ENERGY));
+  if (delta > 3) view.gulp = 0.35; // a mouthful: little bulge
+
+  const base = racer.energy < TUNING.hunger.weakBelow ? WEAK_SIZE : 1;
+  view.size += (base + view.fat - view.size) * Math.min(1, dt * 5);
+  view.gulp = Math.max(0, view.gulp - dt);
+  view.squash = Math.max(0, view.squash - dt);
+  const wobble = Math.sin(view.gulp * 30) * view.gulp * 0.25 + Math.sin(view.squash * 25) * view.squash * 0.35;
+  const s = view.size;
+  view.tummy.scale.set(s * (1 + wobble), 0.75 + s * 0.25 - wobble * 0.5, s * (1 + wobble));
+  // The head sits a little higher on a rounder pig.
+  view.head.position.y = HEAD_Y + (s - 1) * 1.2;
+  view.headForward = (s - 1) * 0.85;
+  view.tail.position.z = -1.05 * s;
+  for (const leg of view.legs) leg.position.x = leg.userData.x * Math.max(1, s);
+}
+
+/** Blink every few seconds. */
+function updateBlink(view, dt) {
+  view.blink -= dt;
+  if (view.blink < -0.12) view.blink = 2 + Math.random() * 3;
+  view.eyes.scale.y = view.blink < 0 ? 0.12 : 1;
+}
 
 /** Update one pig's pose from the simulation state. */
 export function animatePig(view, racer, dt, time) {
-  const { root, model, ball, body, head, legs, shield } = view;
+  const { root, lift, model, ball, head, tail, legs, shield, ghost, shadow } = view;
   root.position.set(racer.x, 0, racer.z);
   root.rotation.y = racer.heading;
 
@@ -138,13 +269,39 @@ export function animatePig(view, racer, dt, time) {
   model.position.y = Math.abs(Math.sin(view.stride)) * 0.12;
   const spinning = racer.effects.spin || racer.effects.stun;
   model.rotation.y = spinning ? (model.rotation.y + dt * 14) : model.rotation.y * 0.8;
+  model.rotation.x = racer.effects.charge ? 0.3 : model.rotation.x * 0.85; // head-down charge
 
-  // Body shape shows the hunger meter.
-  const width = BODY_WIDTH[hungerZone(racer.energy)];
-  body.scale.x += (width - body.scale.x) * Math.min(1, dt * 4);
+  // Hop (Dottie's skill) and celebrations lift the whole pig.
+  let height = 0;
+  if (racer.effects.hop) height = Math.sin(Math.PI * (1 - racer.effects.hop / HOP_TIME)) * HOP_HEIGHT;
+  view.cheer = Math.max(0, view.cheer - dt);
+  if (view.cheer > 0) height = Math.max(height, Math.abs(Math.sin(view.cheer * 9)) * 1.1);
+  if (racer.finished) celebrate(view, racer, dt, time);
+  else view.twirl = view.finishHop = 0;
+  lift.position.y = Math.max(height, view.finishHop || 0);
+  shadow.scale.setScalar((1 - Math.min(0.5, lift.position.y / 5)) * view.size);
+  tail.rotation.z = racer.finished || view.cheer > 0 ? Math.sin(time * 20) * 0.6 : Math.sin(time * 6 + racer.id) * 0.2;
+
+  // Ghost: a pale aura and a flickering body.
+  ghost.visible = !!racer.effects.ghost;
+  if (racer.effects.ghost) model.visible = !rolling && Math.sin(time * 40) > -0.3;
+
+  updateTummy(view, racer, dt);
+  updateBlink(view, dt);
   head.rotation.x = Math.sin(time * 3 + racer.id) * 0.06;
+  head.rotation.z = Math.sin(time * 2 + racer.id) * 0.05; // a cute little head tilt
 
   shield.visible = !!racer.effects.shield;
+  head.position.z = HEAD_Z + view.headForward + (racer.effects.gatling ? Math.sin(time * 60) * 0.08 : 0); // rat-a-tat
   const boosting = !!racer.effects.boost;
   for (const f of view.flames) f.scale.setScalar(boosting ? 1.4 + Math.random() * 0.6 : 0.6);
+}
+
+/** After the finish: happy bouncing, and the top three do a twirl every couple of seconds. */
+function celebrate(view, racer, dt, time) {
+  view.finishHop = Math.abs(Math.sin(time * 5 + racer.id)) * (racer.rank === 1 ? 1.0 : 0.6);
+  if (racer.rank > 3) return;
+  view.twirl += dt;
+  const phase = view.twirl % 2.4;
+  if (phase < 0.6) view.model.rotation.y = (phase / 0.6) * Math.PI * 2;
 }

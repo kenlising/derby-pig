@@ -14,13 +14,19 @@ export function createResults(race, playerId, { isNewBest, actions }) {
       el('span', { class: 'place', text: ordinal(r.rank) }),
       dot,
       el('span', { class: 'name', text: `${r.name}${tag}` }),
-      el('span', { class: 'time', text: r.finished ? formatTime(r.time) : 'DNF' }),
+      el('span', { class: 'time', text: r.time != null ? formatTime(r.time) : 'DNF' }),
     ]);
   });
   const me = race.results.find((r) => r.id === playerId);
   const rank = me?.rank ?? race.results.length;
-  const headline = rank === 1 ? '🏆 YOU WIN!' : rank <= 3 ? `🎉 ${ordinal(rank)} place!` : `${ordinal(rank)} place`;
+  const headline = !me ? '🏁 Race over!'
+    : rank === 1 ? '🏆 YOU WIN!' : rank <= 3 ? `🎉 ${ordinal(rank)} place!` : `${ordinal(rank)} place`;
+  // A little dancing pig for a podium finish.
+  const party = me && rank <= 3
+    ? el('div', { class: `cheer-pigs rank-${rank}`, 'aria-hidden': 'true' }, ['🎉', '🐷', '🎉'].map((t) => el('span', { text: t })))
+    : null;
   return overlay('results', [
+    party,
     el('h1', { text: headline }),
     isNewBest ? el('p', { class: 'new-best', text: `New best time: ${formatTime(me.time)}!` }) : null,
     el('ol', { class: 'standings' }, rows),

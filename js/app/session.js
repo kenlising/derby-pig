@@ -3,6 +3,8 @@
 import { POWERUPS } from '../config/items.js';
 import { drainEvents } from '../core/events.js';
 import { stepRace } from '../core/race.js';
+import { bestKey } from '../maps/lengths.js';
+import { skillOf } from '../racers/skills.js';
 import { bindKeyboard } from '../input/keyboard.js';
 import { createController } from '../input/controller.js';
 import { createTouchControls } from '../input/touch-controls.js';
@@ -29,10 +31,13 @@ export const localDriver = (race, playerId) => ({
 
 /**
  * driver: { step(dt, input), drainEvents() }
- * online: { resultsActions(), pauseActions, extraNodes, toasts? } or null for single-player.
+ * online: { resultsActions(), extraNodes, spectate } or null for single-player.
+ * Spectators (joined mid-race) watch pig `playerId` but control nothing.
  */
 export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver, online = null, onSave, onRestart, onQuit }) {
   const player = race.racers[playerId];
+  const spectate = !!online?.spectate;
+  const viewer = spectate ? -1 : playerId; // whose duels, sounds and results are "mine"
   const knownSecrets = save.secrets[mapId] || [];
 
   const controller = createController();
@@ -40,17 +45,17 @@ export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver,
   const view = createRaceView(gfx, race, playerId);
   const toasts = createToasts();
   const hud = createHud(race, playerId, { knownSecrets, onPause: () => pause() });
-  const feeding = createFeedingOverlay(race, playerId, controller);
-  const duel = createDuelOverlay(race, playerId, controller);
-  const touch = isTouchDevice() ? createTouchControls(controller) : null;
+  const feeding = spectate ? null : createFeedingOverlay(race, playerId, controller);
+  const duel = createDuelOverlay(race, viewer, controller);
+  const touch = !spectate && isTouchDevice() ? createTouchControls(controller) : null;
   touch?.setGasVisible(!controller.autoAccel);
 
   const layer = el('div', { class: 'race-ui' }, [
-    hud.node, toasts.node, touch?.node, feeding.node, duel.node, ...(online?.extraNodes || []),
+    hud.node, toasts.node, touch?.node, feeding?.node, duel.node, ...(online?.extraNodes || []),
   ]);
   uiRoot.replaceChildren(layer);
 
-  const feedback = createRaceFeedback(race, playerId, {
+  const feedback = createRaceFeedback(race, viewer, {
     toasts,
     hud,
     onSecret: (index) => {
@@ -72,8 +77,9 @@ export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver,
       view.render(dt, time);
       if (layer.dataset.phase !== race.phase) layer.dataset.phase = race.phase;
       hud.update();
-      feeding.update();
+      feeding?.update();
       duel.update();
+      touch?.setSkill(skillOf(player).icon, race.phase === 'racing' ? player.skillCd : 1);
       touch?.setActionLabel(race.phase === 'feeding' ? '🍎' : player.item ? POWERUPS[player.item].icon : '⭐');
       if (race.phase === 'finished' && !resultsNode && race.results && race.phaseTime > RESULTS_DELAY) showResults();
     },
@@ -87,17 +93,18 @@ export function startSession({ gfx, uiRoot, save, race, playerId, mapId, driver,
   });
 
   function showResults() {
-    const me = race.results.find((r) => r.id === playerId);
-    const best = save.best[mapId];
+    const me = race.results.find((r) => r.id === viewer);
+    const key = bestKey(mapId, race.map.size);
+    const best = save.best[key];
     const isNewBest = !!me?.finished && (!best || me.time < best);
     if (isNewBest) {
-      save.best[mapId] = me.time;
+      save.best[key] = me.time;
       onSave();
     }
     const actions = online
       ? online.resultsActions()
       : [{ label: '🔁 Race again', onClick: onRestart, primary: true }, { label: '🏠 Menu', onClick: onQuit }];
-    resultsNode = createResults(race, playerId, { isNewBest, actions });
+    resultsNode = createResults(race, viewer, { isNewBest, actions });
     layer.append(resultsNode);
   }
 

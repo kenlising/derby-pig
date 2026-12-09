@@ -4,16 +4,26 @@ import { DIFFICULTY } from '../config/difficulty.js';
 import { getPig } from '../config/pigs.js';
 import { getSkates } from '../config/skates.js';
 import { getMap } from '../maps/index.js';
+import { LENGTHS } from '../maps/lengths.js';
+import { createPigPreview } from '../render/pig-preview.js';
 import { EMOTES, MAX_PLAYERS, MIN_PLAYERS, canStart } from '../net/lobby-state.js';
 import { el, hexColor, setVar } from '../shared/dom.js';
 import { NAME_MAX, cleanName, tidyTyping } from '../shared/names.js';
 import { RANDOM } from '../shared/random-choice.js';
 import { button, choiceGroup, randomOption } from '../shared/ui-kit.js';
-import { difficultyOptions, mapOptions, pigOptions, skatesOptions } from './choice-options.js';
+import { difficultyOptions, lengthOptions, mapOptions, pigOptions, skatesOptions } from './choice-options.js';
+import { drawTrackPreview } from './track-drawing.js';
 import { privacyNote, textInput } from './online-menu.js';
 import { createToasts } from './toast.js';
 
 const RAINBOW = randomOption().swatch;
+/** The host's chosen track, for guests to look at. */
+function trackPicture(mapId, length) {
+  const canvas = el('canvas', { class: 'track-preview', width: 160, height: 160, 'aria-hidden': 'true' });
+  drawTrackPreview(canvas, getMap(mapId, length));
+  return canvas;
+}
+
 const label = (value, get) => (value === RANDOM ? '🎲 Random' : get(value).name);
 
 /**
@@ -26,6 +36,8 @@ export function createLobbyScreen(save, { isHost, room }, h) {
   const players = el('ul', { class: 'player-list' });
   const picks = el('div', { class: 'lobby-picks' });
   const settings = el('div', { class: 'lobby-settings' });
+  const stage = createPigPreview(save.pig, save.skates);
+  const stageBox = el('div', { class: 'pig-stage' }, [stage.node]);
   const startBtn = isHost && room.code ? button('🏁 START!', h.onStart, 'primary big') : null;
 
   const name = textInput({
@@ -87,22 +99,27 @@ export function createLobbyScreen(save, { isHost, room }, h) {
     const picksKey = JSON.stringify([taken, me?.pig, me?.skates]);
     if (me && picksKey !== last.picks) {
       last.picks = picksKey;
+      stage.show(me.pig, me.skates);
       picks.replaceChildren(
-        choiceGroup('🐷 Choose your pig', pigOptions(taken), me.pig, (pig) => { save.pig = pig; h.onPick({ pig }); }),
+        choiceGroup('🐷 Choose your pig', pigOptions(taken), me.pig, (pig) => { save.pig = pig; h.onPick({ pig }); }, stageBox),
         choiceGroup('🛼 Choose your skates', skatesOptions(), me.skates, (skates) => { save.skates = skates; h.onPick({ skates }); }),
       );
     }
 
-    const { map, difficulty } = lobby.settings;
-    const settingsKey = JSON.stringify([map, difficulty]);
+    const { map, length, difficulty } = lobby.settings;
+    const settingsKey = JSON.stringify([map, length, difficulty]);
     if (settingsKey !== last.settings) {
       last.settings = settingsKey;
       settings.replaceChildren(...(isHost
         ? [
-          choiceGroup('🗺️ Track', mapOptions(save), map, (m) => { save.map = m; h.onSettings({ map: m }); }),
+          choiceGroup('🗺️ Track', mapOptions(save, length), map, (m) => { save.map = m; h.onSettings({ map: m }); }),
+          choiceGroup('📏 Length', lengthOptions(map, save), length, (len) => { save.length = len; h.onSettings({ length: len }); }),
           choiceGroup('🎚️ Computer pigs', difficultyOptions(), difficulty, (d) => { save.difficulty = d; h.onSettings({ difficulty: d }); }),
         ]
-        : [el('p', { class: 'panel', text: `🗺️ ${label(map, getMap)}  ·  🎚️ ${difficulty === RANDOM ? '🎲 Random' : DIFFICULTY[difficulty].label}` })]));
+        : [
+          map === RANDOM ? null : trackPicture(map, length),
+          el('p', { class: 'panel', text: `🗺️ ${label(map, getMap)}  ·  📏 ${length === RANDOM ? '🎲 Random' : LENGTHS[length].label}  ·  🎚️ ${difficulty === RANDOM ? '🎲 Random' : DIFFICULTY[difficulty].label}` }),
+        ].filter(Boolean)));
     }
   }
 

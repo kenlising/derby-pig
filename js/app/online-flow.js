@@ -10,6 +10,7 @@ import {
   QUICK_ARENAS, arenaKey, codeOfKey, guestPeerId, hostPeerId, isQuickKey, makeCode, roomKey,
 } from '../net/room-codes.js';
 import { hostRoom, joinRoom } from '../net/transport.js';
+import { el } from '../shared/dom.js';
 import { randomName } from '../shared/names.js';
 import { createLobbyScreen } from '../ui/lobby-screen.js';
 import { connectingScreen, createOnlineMenu } from '../ui/online-menu.js';
@@ -116,12 +117,13 @@ export function openOnline({ gfx, uiRoot, save, persist, onExit, joinCode = '' }
     const r = { role: 'host', key, gen, screen: null, session: null };
     r.host = createHost({
       transport, me: me(), quick, gen,
-      settings: { map: save.map, difficulty: save.difficulty },
+      settings: { map: save.map, length: save.length, difficulty: save.difficulty },
       hooks: {
         onLobby: (lobby) => onLobby(r, lobby, r.host.myId),
         onStart: (s) => startRace(r, s),
         onEmote: (id, e) => onEmote(r, id, e),
         onNotice: (text) => say(r, text),
+        onVotes: (n, need) => onVotes(r, n, need),
       },
     });
     r.timer = setInterval(() => r.host.tick(LOBBY_TICK), LOBBY_TICK * 1000);
@@ -149,6 +151,7 @@ export function openOnline({ gfx, uiRoot, save, persist, onExit, joinCode = '' }
           onLobby: (lobby) => r.welcomed && onLobby(r, lobby, r.guest.playerId),
           onStart: (s) => startRace(r, s),
           onEmote: (id, e) => onEmote(r, id, e),
+          onVotes: (n, need) => onVotes(r, n, need),
           onDenied: (why) => {
             r.denied = why;
             if (!r.welcomed) fail(why, DENIED[why]);
@@ -234,18 +237,34 @@ export function openOnline({ gfx, uiRoot, save, persist, onExit, joinCode = '' }
     }
   }
 
-  function startRace(r, { race, playerId, mapId }) {
+  function startRace(r, { race, playerId, mapId, spectate = false }) {
     if (room !== r) return;
     endSession(r);
     document.body.classList.remove('in-menu');
     const isHost = r.role === 'host';
+    const party = isHost ? r.host : r.guest;
+    const leave = { label: '🚪 Leave', onClick: () => showMenu() };
+    // Everyone who raced votes; when all agree the same room goes again straight away.
+    const rematch = {
+      label: '🔁 Rematch',
+      primary: true,
+      onClick: (e) => {
+        e.currentTarget.disabled = true;
+        e.currentTarget.textContent = '🔁 Voted!';
+        party.voteRematch();
+      },
+    };
     r.session = startSession({
       gfx, uiRoot, save, race, playerId, mapId,
-      driver: isHost ? r.host.driver : r.guest.driver,
+      driver: party.driver,
       online: {
-        resultsActions: () => (isHost
-          ? [{ label: '🏠 Back to lobby', onClick: () => r.host.backToLobby(), primary: true }, { label: '🚪 Leave', onClick: () => showMenu() }]
-          : [{ note: 'Back to the lobby in a few seconds…' }, { label: '🚪 Leave', onClick: () => showMenu() }]),
+        spectate,
+        extraNodes: spectate ? [el('div', { class: 'spectate-banner', text: "👀 Watching: you'll race in the next one!" })] : [],
+        resultsActions: () => (spectate
+          ? [{ note: 'Your race is next!' }, leave]
+          : isHost
+            ? [rematch, { label: '🏠 Lobby', onClick: () => r.host.backToLobby() }, leave]
+            : [rematch, { note: 'Or back to the lobby in a few seconds…' }, leave]),
       },
       onSave: persist,
       onRestart: null,
@@ -256,6 +275,10 @@ export function openOnline({ gfx, uiRoot, save, persist, onExit, joinCode = '' }
   function endSession(r) {
     r.session?.dispose();
     r.session = null;
+  }
+
+  function onVotes(r, n, need) {
+    if (n > 0 && n < need) say(r, `🔁 Rematch votes: ${n}/${need}`);
   }
 
   function onEmote(r, playerId, e) {

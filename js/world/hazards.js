@@ -1,4 +1,4 @@
-// Track hazards from the map: sticky patches, ice, boost pads and roll pads.
+// Track hazards from the map: sticky patches, ice, boost pads, roll pads and spring pads.
 import { TUNING } from '../config/tuning.js';
 import { emit } from '../core/events.js';
 import { addEffect } from '../racers/effects.js';
@@ -31,15 +31,22 @@ export const HAZARD_EFFECTS = Object.freeze({
   ice: (race, r) => !r.perks.iceImmune && addEffect(r, 'icy', 0.5),
   pad: pad('boost', 'pad', 0.9),
   roll: pad('rolling', 'roll', TUNING.rollTime),
+  // Boing! Up and over everything, landing with a little boost.
+  spring: (race, r) => {
+    emit(race, 'spring', { racer: r.id });
+    addEffect(r, 'hop', TUNING.spring.hop);
+    addEffect(r, 'boost', TUNING.spring.boost * r.stats.boostTime);
+  },
 });
 
 /** Pads help you; AI drives over them instead of around them. */
-export const isHelpfulHazard = (type) => type === 'pad' || type === 'roll';
+export const isHelpfulHazard = (type) => type === 'pad' || type === 'roll' || type === 'spring';
 
 export function updateHazards(race) {
   for (const h of race.hazards) {
     const reach2 = h.r * h.r;
     for (const r of race.racers) {
+      if (r.effects.hop) continue; // hopping over it
       if (dist2(r.x, r.z, h.x, h.z) < reach2) HAZARD_EFFECTS[h.type](race, r);
     }
   }

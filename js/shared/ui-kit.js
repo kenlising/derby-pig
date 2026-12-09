@@ -18,10 +18,11 @@ export const randomOption = (desc = 'Surprise me!') => ({
 });
 
 /**
- * A row of selectable cards. options: [{ id, title, subtitle, desc, swatch, disabled }]
+ * A row of selectable cards. options: [{ id, title, subtitle, desc, swatch, preview, disabled }]
+ * preview: an optional picture (e.g. a canvas) shown at the top of the card.
  * onSelect(id) is called when a card is picked.
  */
-export function choiceGroup(title, options, selectedId, onSelect) {
+export function choiceGroup(title, options, selectedId, onSelect, extra = null) {
   const cards = options.map((o) => {
     const card = el('button', {
       class: 'card', type: 'button', 'aria-pressed': String(o.id === selectedId), disabled: !!o.disabled,
@@ -30,7 +31,8 @@ export function choiceGroup(title, options, selectedId, onSelect) {
         onSelect(o.id);
       },
     }, [
-      o.swatch ? el('span', { class: 'swatch' }) : null,
+      o.preview || null,
+      o.swatch && !o.preview ? el('span', { class: 'swatch' }) : null,
       el('strong', { text: o.title }),
       o.subtitle ? el('em', { text: o.subtitle }) : null,
       o.desc ? el('small', { text: o.desc }) : null,
@@ -38,7 +40,11 @@ export function choiceGroup(title, options, selectedId, onSelect) {
     if (o.swatch) setVar(card, '--swatch', o.swatch);
     return card;
   });
-  return el('section', { class: 'choice-group' }, [el('h2', { text: title }), el('div', { class: 'cards' }, cards)]);
+  return el('section', { class: `choice-group${extra ? ' with-stage' : ''}` }, [
+    el('h2', { text: title }),
+    extra, // e.g. a big preview next to the cards
+    el('div', { class: 'cards' }, cards),
+  ]);
 }
 
 /** The hunger/energy meter, with weak / good / perfect / heavy zones marked. */

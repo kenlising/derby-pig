@@ -94,10 +94,11 @@ export function ribbon(samples, fromOffset, toOffset, y, closed, { color = 0xfff
 }
 
 /** A texture drawn with the 2D canvas API (e.g. "?" on boxes, checkered flag). */
-export function canvasTexture(size, draw) {
+export function canvasTexture(size, draw, height = size) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  draw(canvas.getContext('2d'), size);
+  canvas.width = size;
+  canvas.height = height;
+  draw(canvas.getContext('2d'), size, height);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

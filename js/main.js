@@ -61,6 +61,7 @@ function startRace() {
   const pick = resolveSettings(save); // turns any 🎲 Random choices into real ones
   const race = createRace({
     mapId: pick.map,
+    length: pick.length,
     difficulty: pick.difficulty,
     seed: randomSeed(),
     entrants: [{ pigId: pick.pig, skatesId: pick.skates }],

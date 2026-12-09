@@ -4,12 +4,14 @@
 export function createController() {
   const held = { up: false, down: false, left: false, right: false };
   let actionPresses = 0;
+  let skillPresses = 0;
   let duelChoice = null;
   let autoAccel = false;
 
   return {
     held,
     press: () => { actionPresses++; },
+    pressSkill: () => { skillPresses++; },
     chooseDuel: (choice) => { duelChoice = choice; },
     setAutoAccel: (on) => { autoAccel = !!on; },
     get autoAccel() { return autoAccel; },
@@ -23,9 +25,11 @@ export function createController() {
         steer: (held.left ? 1 : 0) - (held.right ? 1 : 0),
         feedPresses: phase === 'feeding' ? actionPresses : 0,
         useItem: phase === 'racing' && actionPresses > 0,
+        useSkill: phase === 'racing' && skillPresses > 0,
         duelChoice: phase === 'duel' ? duelChoice : null,
       };
       actionPresses = 0;
+      skillPresses = 0;
       if (phase !== 'duel') duelChoice = null;
       return input;
     },
@@ -33,6 +37,7 @@ export function createController() {
     releaseAll() {
       for (const k in held) held[k] = false;
       actionPresses = 0;
+      skillPresses = 0;
       duelChoice = null;
     },
   };

@@ -54,6 +54,8 @@ export function createRacer({ id, pig, skates, human = false, name }) {
     surface: 'road',
     shortcut: -1,
     duelCooldown: 0,
+    skillCd: 0, // seconds until the pig's own skill is ready again
+    bonkSafe: 0, // seconds before a moving obstacle can knock this pig again
     // Progress
     trackIndex: -1,
     lastS: 0,

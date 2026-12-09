@@ -50,6 +50,10 @@ export const TUNING = freeze({
   // Roll pads: how long a pig stays curled up as a ball.
   rollTime: 3,
 
+  // Spring pads bounce a pig over everything; moving obstacles knock pigs into a spin.
+  spring: freeze({ hop: 0.8, boost: 0.7 }),
+  movers: freeze({ radius: 2.4, spin: 0.9, safeTime: 1.5, shove: 3 }),
+
   items: freeze({
     boxRespawn: 5,
     foodRespawn: 8,
@@ -60,9 +64,21 @@ export const TUNING = freeze({
     snackEnergy: 30,
     stinkRange: 90,
     stinkTime: 2.2,
-    cornSpeed: 60,
-    cornLife: 3,
-    cornHitTime: 1.1,
+    // Things that fly down the track: speed, life (s), and how long a hit spins you.
+    shots: freeze({
+      corn: freeze({ speed: 60, life: 3, spin: 1.1 }),
+      kernel: freeze({ speed: 78, life: 1.1, spin: 0.35, spread: 0.18 }),
+      homing: freeze({ speed: 54, life: 5, spin: 1.4, steer: 10 }),
+    }),
+    gatlingTime: 1.6,
+    kernelEvery: 0.11,
+    megafartTime: 2.2,
+    megafartRange: 30,
+    megafartDizzy: 1.8,
+    ghostTime: 3.5,
+    thunderRange: 24,
+    thunderStun: 0.9,
+    cornFoods: freeze(['corn', 'candycorn']), // eating these loads a Corn Gatling
     pieLife: 25,
     pieSlowTime: 1.6,
     pieRadius: 2.2,
