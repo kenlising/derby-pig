@@ -1,0 +1,75 @@
+/* On-screen controls for phones and tablets. */
+.touch-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 calc(var(--gap) * 1.5 + var(--safe-right)) calc(var(--gap) * 1.5 + var(--safe-bottom)) calc(var(--gap) * 1.5 + var(--safe-left));
+  pointer-events: none;
+}
+.touch-left, .touch-right { display: flex; gap: var(--gap); align-items: flex-end; pointer-events: none; }
+.touch-btn {
+  pointer-events: auto;
+  width: clamp(64px, 17vmin, 96px);
+  height: clamp(64px, 17vmin, 96px);
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: rgba(255, 255, 255, 0.75);
+  font-size: clamp(24px, 6vmin, 38px);
+  color: var(--ink);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.touch-btn.active { background: var(--gold); }
+.touch-btn.action { width: clamp(76px, 20vmin, 112px); height: clamp(76px, 20vmin, 112px); background: rgba(255, 207, 63, 0.85); }
+.touch-btn.skill { width: clamp(56px, 14vmin, 80px); height: clamp(56px, 14vmin, 80px); align-self: center; background: rgba(140, 220, 255, 0.85); font-size: clamp(22px, 5.5vmin, 34px); font-weight: 900; }
+.touch-btn.skill.cooling { background: rgba(200, 200, 200, 0.7); }
+.touch-btn.brake, .touch-btn.gas { width: clamp(52px, 13vmin, 76px); height: clamp(52px, 13vmin, 76px); font-size: clamp(18px, 4vmin, 28px); }
+.touch-controls.auto-accel .gas { display: none; }
+
+/* On touch screens the ⭐ and 🐽 buttons show the item and skill, so the slots hide. */
+@media (any-pointer: coarse) {
+  .hud-slots { display: none; }
+}
+
+/* Narrow (portrait phone) screens: a slimmer meter with a small label. */
+@media (max-width: 560px) {
+  .hud .meter { width: 104px; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .hud .meter .meter-track { flex: none; }
+  .hud .meter-label { font-size: 12px; }
+  .hud-rank { font-size: 32px; }
+}
+
+/* Short landscape phones: shrink the top HUD. */
+@media (max-height: 430px) {
+  .minimap { width: 80px; height: 80px; }
+  .hud-rank { font-size: 30px; }
+}
+
+/* Thumb joystick (Settings → Joystick steering). */
+.touch-stick {
+  pointer-events: auto;
+  position: relative;
+  width: clamp(120px, 34vmin, 170px);
+  height: clamp(120px, 34vmin, 170px);
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 0, rgba(255, 255, 255, 0.6) 70%);
+  touch-action: none;
+}
+.stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: var(--gold);
+  transform: translate(calc(-50% + var(--kx, 0%)), calc(-50% + var(--ky, 0%)));
+  pointer-events: none;
+}
