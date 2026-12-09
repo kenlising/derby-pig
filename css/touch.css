@@ -1,0 +1,48 @@
+/* On-screen controls for phones and tablets. */
+.touch-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 calc(var(--gap) * 1.5 + var(--safe-right)) calc(var(--gap) * 1.5 + var(--safe-bottom)) calc(var(--gap) * 1.5 + var(--safe-left));
+  pointer-events: none;
+}
+.touch-left, .touch-right { display: flex; gap: var(--gap); align-items: flex-end; pointer-events: none; }
+.touch-btn {
+  pointer-events: auto;
+  width: clamp(64px, 17vmin, 96px);
+  height: clamp(64px, 17vmin, 96px);
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: rgba(255, 255, 255, 0.75);
+  font-size: clamp(24px, 6vmin, 38px);
+  color: var(--ink);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.touch-btn.active { background: var(--gold); }
+.touch-btn.action { width: clamp(76px, 20vmin, 112px); height: clamp(76px, 20vmin, 112px); background: rgba(255, 207, 63, 0.85); }
+.touch-btn.brake, .touch-btn.gas { width: clamp(52px, 13vmin, 76px); height: clamp(52px, 13vmin, 76px); font-size: clamp(18px, 4vmin, 28px); }
+.touch-controls.auto-accel .gas { display: none; }
+
+/* On touch screens the ⭐ action button shows the held item, so the slot hides. */
+@media (any-pointer: coarse) {
+  .hud-item { display: none; }
+}
+
+/* Narrow (portrait phone) screens: slimmer meter, colour tells the zone. */
+@media (max-width: 560px) {
+  .hud .meter { width: 96px; }
+  .hud .meter-label { display: none; }
+  .hud-rank { font-size: 32px; }
+}
+
+/* Short landscape phones: shrink the top HUD. */
+@media (max-height: 430px) {
+  .minimap { width: 80px; height: 80px; }
+  .hud-rank { font-size: 30px; }
+}

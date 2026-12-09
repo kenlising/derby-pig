@@ -1,0 +1,64 @@
+// Saves settings and records on this device only (localStorage).
+// Nothing personal is stored, and nothing leaves the device.
+// Loaded data is checked against allow-lists, so a tampered save can't break the game.
+import { cleanName } from './names.js';
+import { CHOICE_IDS, RANDOM } from './random-choice.js';
+
+const KEY = 'derbypig.v1';
+
+const DEFAULTS = Object.freeze({
+  pig: 'rosie',
+  skates: 'quad',
+  map: 'barnyard',
+  difficulty: 'normal',
+  muted: false,
+  autoAccel: null, // null = decide by device (on for touch screens)
+  name: '', // online nickname (never a real name unless the player types one)
+  hideIp: true, // online: route through a relay so other players can't see your IP
+  best: {},
+  secrets: {},
+});
+
+/** Accept a known id or 'random'; anything else falls back to the default. */
+const oneOf = (value, list, fallback) => (list.includes(value) || value === RANDOM ? value : fallback);
+const mapIds = CHOICE_IDS.map;
+
+function sanitize(raw) {
+  const d = raw && typeof raw === 'object' ? raw : {};
+  const best = {};
+  const secrets = {};
+  for (const id of mapIds) {
+    const t = d.best?.[id];
+    if (typeof t === 'number' && t > 0 && t < 3600) best[id] = t;
+    const s = d.secrets?.[id];
+    if (Array.isArray(s)) secrets[id] = s.filter((n) => Number.isInteger(n) && n >= 0 && n < 10).slice(0, 10);
+  }
+  return {
+    pig: oneOf(d.pig, CHOICE_IDS.pig, DEFAULTS.pig),
+    skates: oneOf(d.skates, CHOICE_IDS.skates, DEFAULTS.skates),
+    map: oneOf(d.map, mapIds, DEFAULTS.map),
+    difficulty: oneOf(d.difficulty, CHOICE_IDS.difficulty, DEFAULTS.difficulty),
+    muted: d.muted === true,
+    autoAccel: typeof d.autoAccel === 'boolean' ? d.autoAccel : null,
+    name: cleanName(d.name),
+    hideIp: d.hideIp !== false,
+    best,
+    secrets,
+  };
+}
+
+export function loadSave() {
+  try {
+    return sanitize(JSON.parse(localStorage.getItem(KEY)));
+  } catch {
+    return sanitize(null);
+  }
+}
+
+export function writeSave(save) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(sanitize(save)));
+  } catch {
+    // Private browsing or storage full: the game still works, it just won't remember.
+  }
+}
