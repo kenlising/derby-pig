@@ -21,7 +21,7 @@ function howToPlay() {
     '⚔️ Bump a pig to start a duel: 💥 Rush beats 💨 Feint, 💨 Feint beats 🛡️ Block, 🛡️ Block beats 💥 Rush.',
     '🎳 Purple roll pads curl your pig into a ball: you bowl over any pig that isn\'t rolling!',
     '📏 Every track comes in short, medium and long, each with its own shape. Harder difficulties narrow the road and add hazards.',
-    '🚀 Glowing pads: 🚀 boost, 🦘 spring over everything, 💦 slim down when you're too full. Watch out for rolling obstacles!',
+    '🚀 Glowing pads: 🚀 boost, 🦘 spring over everything, 💦 slim down when you are too full. Watch out for rolling obstacles!',
     '🤫 Every track hides secret passages behind bushes by the fence. Some tracks have three!',
     '🌐 Online: Quick play joins anyone waiting, or make a private room and share its 5-letter code.',
     '⌨️ Arrows/WASD to skate · Space to feed / use item · E for your skill · 1 2 3 to duel · Esc to pause.',
