@@ -1,0 +1,18 @@
+{
+  "name": "Derby Pig",
+  "short_name": "Derby Pig",
+  "description": "Feed your pig, fart off the line and skate to victory.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#8fd3f4",
+  "theme_color": "#ff8fb8",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
