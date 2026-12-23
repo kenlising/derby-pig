@@ -1,6 +1,6 @@
 # Derby Pig 🐷🛼
 
-Play: https://kenlising.github.io/derby-pig/
+Play: https://derbypig.ken-e54.workers.dev/
 
 Pig skate racing in the browser. No tracking, no accounts, no cookies.
 
